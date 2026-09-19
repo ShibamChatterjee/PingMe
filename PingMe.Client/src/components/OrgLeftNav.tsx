@@ -120,9 +120,9 @@ export function OrgLeftNav({
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        bgcolor: "var(--theme-surface)",
-        borderRight: { xs: "none", md: "1px solid" },
-        borderColor: "divider",
+        bgcolor: "var(--theme-sidebar-bg, var(--theme-surface))",
+        borderRight: { xs: "none", md: "0px solid" },
+        borderColor: "var(--theme-sidebar-border, divider)",
         userSelect: "none",
       }}
     >
@@ -142,16 +142,16 @@ export function OrgLeftNav({
                 px: 1.5,
                 py: 0.75,
                 borderRadius: "8px",
-                color: isSelected ? "text.primary" : "text.secondary",
-                bgcolor: isSelected ? "background.paper" : "transparent",
+                color: isSelected ? "var(--theme-sidebar-active-text, text.primary)" : "var(--theme-sidebar-muted, text.secondary)",
+                bgcolor: isSelected ? "var(--theme-sidebar-active-bg, background.paper)" : "transparent",
                 border: "1px solid",
-                borderColor: isSelected ? "divider" : "transparent",
+                borderColor: isSelected ? "var(--theme-sidebar-border, divider)" : "transparent",
                 fontWeight: isSelected ? 700 : 500,
                 fontSize: "12.5px",
                 transition: "all 0.1s ease",
                 "&:hover": {
-                  bgcolor: isSelected ? "background.paper" : "action.hover",
-                  color: "text.primary",
+                  bgcolor: isSelected ? "var(--theme-sidebar-active-bg, background.paper)" : "var(--theme-sidebar-hover-bg, action.hover)",
+                  color: isSelected ? "var(--theme-sidebar-active-text, text.primary)" : "var(--theme-sidebar-text, text.primary)",
                 },
               }}
             >
@@ -176,7 +176,7 @@ export function OrgLeftNav({
                   }}
                 />
               ) : item.count !== undefined ? (
-                <Typography variant="caption" sx={{ color: "text.secondary", fontSize: "11px", fontWeight: 600 }}>
+                <Typography variant="caption" sx={{ color: isSelected ? "var(--theme-sidebar-active-text, text.primary)" : "var(--theme-sidebar-muted, text.secondary)", fontSize: "11px", fontWeight: 600 }}>
                   {item.count}
                 </Typography>
               ) : null}
@@ -202,9 +202,9 @@ export function OrgLeftNav({
           >
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
               {publicChannelsExpanded ? (
-                <KeyboardArrowDownIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                <KeyboardArrowDownIcon sx={{ fontSize: 16, color: "var(--theme-sidebar-muted, text.secondary)" }} />
               ) : (
-                <KeyboardArrowRightIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                <KeyboardArrowRightIcon sx={{ fontSize: 16, color: "var(--theme-sidebar-muted, text.secondary)" }} />
               )}
               <Typography
                 variant="caption"
@@ -212,7 +212,7 @@ export function OrgLeftNav({
                   fontWeight: 800,
                   fontSize: "10.5px",
                   letterSpacing: "0.06em",
-                  color: "text.secondary",
+                  color: "var(--theme-sidebar-muted, text.secondary)",
                   textTransform: "uppercase",
                 }}
               >
@@ -228,7 +228,7 @@ export function OrgLeftNav({
                     e.stopPropagation();
                     onCreateGroup();
                   }}
-                  sx={{ p: 0.25, color: "text.secondary", "&:hover": { color: "primary.main" } }}
+                  sx={{ p: 0.25, color: "var(--theme-sidebar-muted, text.secondary)", "&:hover": { color: "var(--theme-sidebar-text, primary.main)" } }}
                 >
                   <AddIcon sx={{ fontSize: 15 }} />
                 </IconButton>
@@ -271,18 +271,21 @@ export function OrgLeftNav({
                       py: 0.5,
                       px: 1,
                       borderRadius: "6px",
-                      bgcolor: isSelected ? "background.paper" : "transparent",
-                      color: isSelected ? "primary.main" : "text.primary",
+                      bgcolor: isSelected ? "var(--theme-sidebar-active-bg, background.paper)" : "transparent",
+                      color: isSelected ? "var(--theme-sidebar-active-text, primary.main)" : "var(--theme-sidebar-muted, text.primary)",
                       fontWeight: isSelected ? 700 : 500,
                       border: "1px solid",
-                      borderColor: isSelected ? "divider" : "transparent",
+                      borderColor: isSelected ? "var(--theme-sidebar-border, divider)" : "transparent",
                       display: "flex",
                       justifyContent: "space-between",
-                      "&:hover": { bgcolor: isSelected ? "background.paper" : "action.hover" },
+                      "&:hover": {
+                        bgcolor: isSelected ? "var(--theme-sidebar-active-bg, background.paper)" : "var(--theme-sidebar-hover-bg, action.hover)",
+                        color: isSelected ? "var(--theme-sidebar-active-text, primary.main)" : "var(--theme-sidebar-text, text.primary)",
+                      },
                     }}
                   >
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-                      <TagIcon sx={{ fontSize: 15, color: isSelected ? "primary.main" : "text.secondary" }} />
+                      <TagIcon sx={{ fontSize: 15, color: isSelected ? "var(--theme-sidebar-active-text, primary.main)" : "var(--theme-sidebar-muted, text.secondary)" }} />
                       <Typography variant="body2" sx={{ fontSize: "12.5px", fontWeight: isSelected ? 700 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {g.name}
                       </Typography>
@@ -334,9 +337,9 @@ export function OrgLeftNav({
             >
               <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                 {privateChannelsExpanded ? (
-                  <KeyboardArrowDownIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                  <KeyboardArrowDownIcon sx={{ fontSize: 16, color: "var(--theme-sidebar-muted, text.secondary)" }} />
                 ) : (
-                  <KeyboardArrowRightIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                  <KeyboardArrowRightIcon sx={{ fontSize: 16, color: "var(--theme-sidebar-muted, text.secondary)" }} />
                 )}
                 <Typography
                   variant="caption"
@@ -344,7 +347,7 @@ export function OrgLeftNav({
                     fontWeight: 800,
                     fontSize: "10.5px",
                     letterSpacing: "0.06em",
-                    color: "#d97706",
+                    color: "var(--theme-sidebar-muted, text.secondary)",
                     textTransform: "uppercase",
                   }}
                 >
@@ -388,18 +391,21 @@ export function OrgLeftNav({
                         py: 0.5,
                         px: 1,
                         borderRadius: "6px",
-                        bgcolor: isSelected ? "background.paper" : "transparent",
-                        color: isSelected ? "#d97706" : "text.primary",
+                        bgcolor: isSelected ? "var(--theme-sidebar-active-bg, background.paper)" : "transparent",
+                        color: isSelected ? "var(--theme-sidebar-active-text, primary.main)" : "var(--theme-sidebar-muted, text.primary)",
                         fontWeight: isSelected ? 700 : 500,
                         border: "1px solid",
-                        borderColor: isSelected ? "rgba(217, 119, 6, 0.4)" : "transparent",
+                        borderColor: isSelected ? "var(--theme-sidebar-border, divider)" : "transparent",
                         display: "flex",
                         justifyContent: "space-between",
-                        "&:hover": { bgcolor: isSelected ? "background.paper" : "action.hover" },
+                        "&:hover": {
+                          bgcolor: isSelected ? "var(--theme-sidebar-active-bg, background.paper)" : "var(--theme-sidebar-hover-bg, action.hover)",
+                          color: isSelected ? "var(--theme-sidebar-active-text, primary.main)" : "var(--theme-sidebar-text, text.primary)",
+                        },
                       }}
                     >
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
-                        <LockOutlinedIcon sx={{ fontSize: 14, color: "#d97706" }} />
+                        <LockOutlinedIcon sx={{ fontSize: 14, color: "var(--theme-sidebar-muted, text.secondary)" }} />
                         <Typography variant="body2" sx={{ fontSize: "12.5px", fontWeight: isSelected ? 700 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {g.name}
                         </Typography>
@@ -451,9 +457,9 @@ export function OrgLeftNav({
           >
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
               {dmsExpanded ? (
-                <KeyboardArrowDownIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                <KeyboardArrowDownIcon sx={{ fontSize: 16, color: "var(--theme-sidebar-muted, text.secondary)" }} />
               ) : (
-                <KeyboardArrowRightIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                <KeyboardArrowRightIcon sx={{ fontSize: 16, color: "var(--theme-sidebar-muted, text.secondary)" }} />
               )}
               <Typography
                 variant="caption"
@@ -461,7 +467,7 @@ export function OrgLeftNav({
                   fontWeight: 800,
                   fontSize: "10.5px",
                   letterSpacing: "0.06em",
-                  color: "text.secondary",
+                  color: "var(--theme-sidebar-muted, text.secondary)",
                   textTransform: "uppercase",
                 }}
               >
@@ -488,14 +494,17 @@ export function OrgLeftNav({
                         py: 0.5,
                         px: 1,
                         borderRadius: "6px",
-                        bgcolor: isSelected ? "background.paper" : "transparent",
-                        color: isSelected ? "primary.main" : "text.primary",
+                        bgcolor: isSelected ? "var(--theme-sidebar-active-bg, background.paper)" : "transparent",
+                        color: isSelected ? "var(--theme-sidebar-active-text, primary.main)" : "var(--theme-sidebar-muted, text.primary)",
                         fontWeight: isSelected ? 700 : 500,
                         border: "1px solid",
-                        borderColor: isSelected ? "divider" : "transparent",
+                        borderColor: isSelected ? "var(--theme-sidebar-border, divider)" : "transparent",
                         display: "flex",
                         justifyContent: "space-between",
-                        "&:hover": { bgcolor: isSelected ? "background.paper" : "action.hover" },
+                        "&:hover": {
+                          bgcolor: isSelected ? "var(--theme-sidebar-active-bg, background.paper)" : "var(--theme-sidebar-hover-bg, action.hover)",
+                          color: isSelected ? "var(--theme-sidebar-active-text, primary.main)" : "var(--theme-sidebar-text, text.primary)",
+                        },
                       }}
                     >
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>

@@ -4,9 +4,8 @@ import {
   Typography,
   IconButton,
   Popover,
-  Paper,
   ButtonBase,
-  Chip,
+  Tooltip,
 } from "@mui/material";
 import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import CheckIcon from "@mui/icons-material/Check";
@@ -18,44 +17,67 @@ interface Props {
   compact?: boolean;
 }
 
-export function ThemeSwitcher({ currentTheme, onSelectTheme, compact = false }: Props) {
+export function ThemeSwitcher({
+  currentTheme,
+  onSelectTheme,
+  compact = false,
+}: Props) {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+  const open = Boolean(anchorEl);
 
-  const handleClick = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleClose = () => {
-    setAnchorEl(null);
-  };
+  const handleClick = (e: React.MouseEvent<HTMLElement>) =>
+    setAnchorEl(e.currentTarget);
+  const handleClose = () => setAnchorEl(null);
 
   const currentDef = THEMES[currentTheme] || THEMES.terracotta;
+  const themeKeys = Object.keys(THEMES) as ThemeKey[];
 
   return (
     <>
+      <style>{`
+        @keyframes paletteTileIn {
+          from { opacity: 0; transform: translateY(6px) scale(0.96); }
+          to   { opacity: 1; transform: translateY(0)   scale(1); }
+        }
+        @keyframes checkPop {
+          0%   { opacity: 0; transform: scale(0.5); }
+          60%  { opacity: 1; transform: scale(1.1); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          *, *::before, *::after {
+            animation-duration: 0.001ms !important;
+            transition-duration: 0.001ms !important;
+          }
+        }
+      `}</style>
+
+      {/* ── Trigger ── */}
       {compact ? (
         <IconButton
           onClick={handleClick}
           size="small"
-          title="Switch Workspace Theme"
+          title="Switch theme"
           sx={{
-            border: 1,
+            width: 34,
+            height: 34,
+            borderRadius: "10px",
+            border: "1px solid",
             borderColor: "divider",
-            borderRadius: 1.5,
-            p: 0.75,
             bgcolor: "background.paper",
-            "&:hover": { bgcolor: "action.hover" },
+            p: 0,
+            transition: "background-color 0.15s ease, border-color 0.15s ease",
+            "&:hover": {
+              bgcolor: "action.hover",
+              borderColor: "text.secondary",
+            },
           }}
         >
-          <Box
-            sx={{
-              width: 14,
-              height: 14,
-              borderRadius: "50%",
-              bgcolor: currentDef.colors.primary,
-              border: 1,
-              borderColor: "divider",
-            }}
+          <ColorSplit
+            bg={currentDef.colors.background}
+            primary={currentDef.colors.primary}
+            size={18}
+            radius={6}
           />
         </IconButton>
       ) : (
@@ -64,162 +86,261 @@ export function ThemeSwitcher({ currentTheme, onSelectTheme, compact = false }: 
           sx={{
             display: "flex",
             alignItems: "center",
-            gap: 1.25,
+            gap: 1,
             px: 1.25,
             py: 0.75,
-            borderRadius: 1.5,
-            border: 1,
+            borderRadius: "10px",
+            border: "1px solid",
             borderColor: "divider",
             bgcolor: "background.paper",
-            transition: "all 0.15s ease",
+            transition: "background-color 0.15s ease, border-color 0.15s ease",
             "&:hover": {
               borderColor: "text.secondary",
               bgcolor: "action.hover",
             },
           }}
         >
-          <Box
-            sx={{
-              width: 14,
-              height: 14,
-              borderRadius: "50%",
-              bgcolor: currentDef.colors.primary,
-              boxShadow: "0 0 0 1px var(--theme-border)",
-            }}
+          <ColorSplit
+            bg={currentDef.colors.background}
+            primary={currentDef.colors.primary}
+            size={18}
+            radius={6}
           />
           <Typography
-            variant="caption"
             sx={{
               fontWeight: 600,
-              color: "text.primary",
               fontSize: "0.78rem",
+              color: "text.primary",
+              whiteSpace: "nowrap",
             }}
           >
             {currentDef.name}
           </Typography>
-          <PaletteOutlinedIcon sx={{ fontSize: 14, color: "text.secondary", ml: 0.25 }} />
+          <PaletteOutlinedIcon sx={{ fontSize: 15, color: "text.secondary" }} />
         </ButtonBase>
       )}
 
+      {/* ── Palette grid popover ── */}
       <Popover
-        open={Boolean(anchorEl)}
+        open={open}
         anchorEl={anchorEl}
         onClose={handleClose}
-        anchorOrigin={{
-          vertical: "bottom",
-          horizontal: "right",
-        }}
-        transformOrigin={{
-          vertical: "top",
-          horizontal: "right",
-        }}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
         slotProps={{
           paper: {
             sx: {
-              p: 2,
-              width: 320,
-              maxWidth: "95vw",
               mt: 1,
+              p: 2.5,
+              width: 400,
+              maxWidth: "calc(100vw - 24px)",
+              borderRadius: "18px",
+              border: "1px solid",
+              borderColor: "divider",
+              boxShadow: "0 24px 48px -16px rgba(0,0,0,0.20)",
+              backgroundImage: "none",
             },
           },
         }}
       >
-        <Box sx={{ mb: 1.5, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "0.85rem" }}>
-              Workspace Palette
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ fontSize: "0.72rem" }}>
-              Distinctive, architectural color systems
-            </Typography>
-          </div>
-          <Chip
-            size="small"
-            label={`${Object.keys(THEMES).length} Themes`}
-            sx={{ fontSize: "0.68rem", height: 20 }}
-          />
-        </Box>
+        {/* Title */}
+        <Typography
+          sx={{
+            fontSize: "0.72rem",
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: "0.14em",
+            color: "text.secondary",
+            mb: 2.5,
+          }}
+        >
+          Color Palette
+        </Typography>
 
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-          {(Object.keys(THEMES) as ThemeKey[]).map((key) => {
-            const item = THEMES[key];
-            const isSelected = key === currentTheme;
-
-            return (
-              <Paper
-                key={key}
-                variant="outlined"
-                onClick={() => {
-                  onSelectTheme(key);
-                  handleClose();
-                }}
-                sx={{
-                  p: 1.25,
-                  cursor: "pointer",
-                  borderRadius: 1.5,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  borderColor: isSelected ? item.colors.primary : "divider",
-                  borderWidth: isSelected ? 1.5 : 1,
-                  bgcolor: isSelected ? "action.selected" : "background.paper",
-                  transition: "all 0.15s ease",
-                  "&:hover": {
-                    borderColor: item.colors.primary,
-                    bgcolor: "action.hover",
-                    transform: "translateX(2px)",
-                  },
-                }}
-              >
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-                  {/* Swatch preview */}
-                  <Box
-                    sx={{
-                      display: "flex",
-                      borderRadius: 1,
-                      overflow: "hidden",
-                      border: "1px solid rgba(0,0,0,0.1)",
-                      width: 28,
-                      height: 28,
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Box sx={{ width: "50%", height: "100%", bgcolor: item.colors.background }} />
-                    <Box sx={{ width: "50%", height: "100%", bgcolor: item.colors.primary }} />
-                  </Box>
-
-                  <div>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: isSelected ? 700 : 600,
-                        fontSize: "0.82rem",
-                        color: "text.primary",
-                      }}
-                    >
-                      {item.name}
-                    </Typography>
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        color: "text.secondary",
-                        fontSize: "0.7rem",
-                        display: "block",
-                      }}
-                    >
-                      {item.subtitle}
-                    </Typography>
-                  </div>
-                </Box>
-
-                {isSelected && (
-                  <CheckIcon sx={{ fontSize: 16, color: item.colors.primary }} />
-                )}
-              </Paper>
-            );
-          })}
+        {/* Palette grid */}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "repeat(4, 1fr)",
+            gap: 2,
+            "@media (max-width: 380px)": {
+              gridTemplateColumns: "repeat(3, 1fr)",
+            },
+          }}
+        >
+          {themeKeys.map((key, i) => (
+            <PaletteSquare
+              key={key}
+              themeKey={key}
+              selected={key === currentTheme}
+              index={i}
+              onSelect={() => {
+                onSelectTheme(key);
+                handleClose();
+              }}
+            />
+          ))}
         </Box>
       </Popover>
     </>
+  );
+}
+
+function ColorSplit({
+  bg,
+  primary,
+  size,
+  radius,
+}: {
+  bg: string;
+  primary: string;
+  size: number;
+  radius: number;
+}) {
+  return (
+    <Box
+      sx={{
+        position: "relative",
+        width: size,
+        height: size,
+        borderRadius: `${radius}px`,
+        overflow: "hidden",
+        bgcolor: bg,
+        flexShrink: 0,
+        border: "1px solid rgba(0,0,0,0.06)",
+      }}
+    >
+      <Box
+        sx={{
+          position: "absolute",
+          inset: 0,
+          bgcolor: primary,
+          clipPath: "polygon(100% 0, 100% 100%, 0 100%)",
+        }}
+      />
+    </Box>
+  );
+}
+
+function PaletteSquare({
+  themeKey,
+  selected,
+  index,
+  onSelect,
+}: {
+  themeKey: ThemeKey;
+  selected: boolean;
+  index: number;
+  onSelect: () => void;
+}) {
+  const theme = THEMES[themeKey];
+  const c = theme.colors;
+  const isDark = theme.mode === "dark";
+  const checkFg = isDark ? "#14110F" : "#FFFFFF";
+
+  return (
+    <Tooltip title={theme.name} arrow placement="top" enterDelay={400}>
+      <Box
+        component="button"
+        type="button"
+        onClick={onSelect}
+        aria-label={`Select ${theme.name}`}
+        aria-pressed={selected}
+        sx={{
+          all: "unset",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          gap: 1,
+          cursor: "pointer",
+          animation: "paletteTileIn 0.4s cubic-bezier(0.16,1,0.3,1) both",
+          animationDelay: `${index * 0.035}s`,
+          outline: "none",
+          "&:focus-visible .pal-square": {
+            boxShadow: `0 0 0 2px ${c.primary}, 0 0 0 4px ${c.background}`,
+          },
+        }}
+      >
+        {/* Two-color square */}
+        <Box
+          className="pal-square"
+          sx={{
+            position: "relative",
+            width: "50%",
+            aspectRatio: "1 / 1",
+            borderRadius: "8px",
+            overflow: "hidden",
+            bgcolor: c.background,
+            border: selected ? `2px solid ${c.primary}` : "1px solid",
+            borderColor: selected ? c.primary : "divider",
+            transition:
+              "transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease",
+            boxShadow: selected
+              ? isDark
+                ? "0 0 0 4px rgba(255,255,255,0.06)"
+                : "0 0 0 4px rgba(0,0,0,0.05)"
+              : "none",
+            "&:hover": {
+              transform: "translateY(-2px)",
+              boxShadow: "0 10px 22px -10px rgba(0,0,0,0.28)",
+            },
+          }}
+        >
+          {/* Primary triangle (top-right) */}
+          <Box
+            sx={{
+              position: "absolute",
+              inset: 0,
+              bgcolor: c.primary,
+              clipPath: "polygon(100% 0, 100% 100%, 0 100%)",
+            }}
+          />
+
+          {/* Check badge when selected */}
+          {selected && (
+            <Box
+              sx={{
+                position: "absolute",
+                top: 10,
+                right: 10,
+                width: 12,
+                height: 12,
+                borderRadius: "50%",
+                mx: "auto",
+                bgcolor: c.primary,
+                color: checkFg,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: `2px solid ${c.background}`,
+                boxShadow: "0 2px 6px rgba(0,0,0,0.25)",
+                animation: "checkPop 0.32s cubic-bezier(0.16,1,0.3,1) both",
+              }}
+            >
+              <CheckIcon sx={{ fontSize: 13 }} />
+            </Box>
+          )}
+        </Box>
+
+        {/* Label */}
+        <Typography
+          sx={{
+            fontSize: "0.68rem",
+            fontWeight: selected ? 700 : 600,
+            color: selected ? "text.primary" : "text.secondary",
+            textAlign: "center",
+            lineHeight: 1.25,
+            maxWidth: "100%",
+            px: 0.25,
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+          }}
+        >
+          {theme.name}
+        </Typography>
+      </Box>
+    </Tooltip>
   );
 }

@@ -8,17 +8,35 @@ import {
   Alert,
   CircularProgress,
   InputAdornment,
+  Paper,
+  Card,
+  CardContent,
+  Divider,
+  MenuItem,
+  Checkbox,
+  FormControlLabel,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import TagIcon from "@mui/icons-material/Tag";
+import BusinessIcon from "@mui/icons-material/Business";
+import GroupAddOutlinedIcon from "@mui/icons-material/GroupAddOutlined";
+import AddIcon from "@mui/icons-material/Add";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
+import DomainIcon from "@mui/icons-material/Domain";
+import LogoutOutlinedIcon from "@mui/icons-material/LogoutOutlined";
+import type { OrganizationResponseDto } from "../lib/api";
 
 const TextFieldAny = TextField as any;
 
 interface Props {
-  initialMode?: "create" | "join";
+  initialMode?: "hub" | "join" | "create";
   hasActiveOrg?: boolean;
+  allOrgs?: OrganizationResponseDto[];
+  username?: string;
+  onSelectOrg?: (org: OrganizationResponseDto) => void;
   onBackToWorkspace?: () => void;
+  onLogout?: () => void;
   onCreateWorkspace: (
     name: string,
     description: string,
@@ -38,20 +56,38 @@ function generateSlug(name: string) {
     .replace(/\s+/g, "-");
 }
 
+const INDUSTRY_OPTIONS = [
+  "Software & Technology",
+  "Product & Design",
+  "Finance & Banking",
+  "Healthcare & Life Sciences",
+  "Education & Non-Profit",
+  "Media & Entertainment",
+  "Consulting & Agency",
+  "Other / General",
+];
+
 export function WorkspaceHubView({
-  initialMode = "create",
+  initialMode = "hub",
   hasActiveOrg = false,
+  allOrgs = [],
+  username = "there",
+  onSelectOrg,
   onBackToWorkspace,
+  onLogout,
   onCreateWorkspace,
   onJoinWorkspace,
 }: Props) {
-  const [mode, setMode] = useState<"create" | "join">(initialMode);
+  const [mode, setMode] = useState<"hub" | "create">(initialMode === "create" ? "create" : "hub");
+  const [createStep, setCreateStep] = useState<1 | 2>(1);
 
   // Create Form state
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [industry, setIndustry] = useState("Software & Technology");
   const [customSlug, setCustomSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
+  const [ownerConfirmed, setOwnerConfirmed] = useState(false);
   const [starterChannels, setStarterChannels] = useState<string[]>([
     "general",
     "announcements",
@@ -99,7 +135,7 @@ export function WorkspaceHubView({
         name.trim(),
         description.trim(),
         undefined,
-        "General",
+        industry,
         displaySlug,
         starterChannels
       );
@@ -112,14 +148,13 @@ export function WorkspaceHubView({
 
   const handleJoinSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanCode = joinCode.trim().toUpperCase();
-    if (!cleanCode) return;
+    if (!joinCode.trim()) return;
     setLoading(true);
     setError(null);
     try {
-      await onJoinWorkspace(cleanCode);
+      await onJoinWorkspace(joinCode.trim().toUpperCase());
     } catch (err: any) {
-      setError(err?.message || "Invalid or expired workspace invite code.");
+      setError(err?.message || "Invalid invite code or unable to join workspace.");
     } finally {
       setLoading(false);
     }
@@ -128,290 +163,573 @@ export function WorkspaceHubView({
   return (
     <Box
       sx={{
-        flexGrow: 1,
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        bgcolor: "background.default",
+        flex: 1,
         overflowY: "auto",
-        p: { xs: 3, md: 5 },
+        bgcolor: "background.default",
+        color: "text.primary",
+        p: { xs: 2.5, sm: 4, md: 6 },
       }}
     >
-      <Box sx={{ maxWidth: 760, width: "100%", display: "flex", flexDirection: "column", gap: 3.5 }}>
-        {/* Flat Top Header & Mode Navigation (No box) */}
+      <Box sx={{ maxWidth: 840, width: "100%", display: "flex", flexDirection: "column", gap: 3.5 }}>
+        {/* Top Header & Navigation */}
         <Box sx={{ pb: 3, borderBottom: "1px solid", borderColor: "divider" }}>
-          {/* Back link if active org exists */}
           {hasActiveOrg && onBackToWorkspace && (
             <Button
               variant="text"
               size="small"
-              startIcon={<ArrowBackIcon sx={{ fontSize: 15 }} />}
+              startIcon={<ArrowBackIcon sx={{ fontSize: 16 }} />}
               onClick={onBackToWorkspace}
-              sx={{ fontWeight: 700, textTransform: "none", color: "text.secondary", mb: 1, p: 0 }}
+              sx={{ fontWeight: 700, textTransform: "none", color: "text.secondary", mb: 2, p: 0 }}
             >
-              Back to Workspace
+              Return to Active Workspace
             </Button>
           )}
 
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 2 }}>
-            <Box sx={{ maxWidth: 520 }}>
-              <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: "-0.02em", color: "text.primary", mt: 0.5, fontSize: { xs: "1.6rem", md: "2rem" } }}>
-                {mode === "create" ? "Create a New Workspace" : "Join a Workspace"}
-              </Typography>
-
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.6, fontSize: "13.5px" }}>
-                {mode === "create"
-                  ? "Set up a private, end-to-end encrypted space for your company or team projects."
-                  : "Enter an invite code provided by your organization administrator to access shared channels."}
+          <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 2, flexWrap: "wrap", mb: 1 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+              <Box
+                sx={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: "8px",
+                  bgcolor: "primary.main",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "primary.contrastText",
+                  fontWeight: 900,
+                  fontSize: "18px",
+                }}
+              >
+                P
+              </Box>
+              <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: "-0.02em" }}>
+                Workspace Hub
               </Typography>
             </Box>
 
-            {/* Mode Switch Pills */}
-            <Box sx={{ display: "flex", gap: 1, bgcolor: "action.hover", p: 0.5, borderRadius: "24px" }}>
-              <Chip
-                label="Create Workspace"
+            {onLogout && (
+              <Button
+                variant="outlined"
+                color="inherit"
                 size="small"
-                onClick={() => setMode("create")}
-                variant={mode === "create" ? "filled" : "outlined"}
-                color={mode === "create" ? "primary" : "default"}
+                startIcon={<LogoutOutlinedIcon sx={{ fontSize: 16 }} />}
+                onClick={onLogout}
                 sx={{
                   fontWeight: 700,
-                  fontSize: "12px",
-                  height: 30,
-                  cursor: "pointer",
-                  border: mode === "create" ? "none" : "1px solid transparent",
+                  textTransform: "none",
+                  borderRadius: "8px",
+                  borderColor: "divider",
+                  color: "text.secondary",
+                  py: 0.6,
+                  px: 1.75,
+                  transition: "all 0.15s ease",
+                  "&:hover": {
+                    borderColor: "error.main",
+                    color: "error.main",
+                    bgcolor: "action.hover",
+                  },
                 }}
-              />
-              <Chip
-                label="Join with Code"
-                size="small"
-                onClick={() => setMode("join")}
-                variant={mode === "join" ? "filled" : "outlined"}
-                color={mode === "join" ? "primary" : "default"}
-                sx={{
-                  fontWeight: 700,
-                  fontSize: "12px",
-                  height: 30,
-                  cursor: "pointer",
-                  border: mode === "join" ? "none" : "1px solid transparent",
-                }}
-              />
-            </Box>
+              >
+                Log Out
+              </Button>
+            )}
           </Box>
+
+          <Typography variant="body1" color="text.secondary" sx={{ fontSize: "15px" }}>
+            Welcome, <strong>{username}</strong>. Connect with your team by joining an existing workspace or launching an assigned organization.
+          </Typography>
         </Box>
 
         {error && (
-          <Alert severity="error" sx={{ borderRadius: "8px" }}>
+          <Alert severity="error" onClose={() => setError(null)} sx={{ borderRadius: "8px" }}>
             {error}
           </Alert>
         )}
 
-        {/* FLAT CREATE WORKSPACE FORM (No enclosing paper box) */}
-        {mode === "create" && (
-          <Box
-            component="form"
-            onSubmit={handleCreateSubmit}
-            sx={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 3,
-            }}
-          >
-            {/* Workspace Name */}
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13.5px", color: "text.primary" }}>
-                Workspace Name
-              </Typography>
-              <TextFieldAny
-                placeholder="e.g. Acme Technologies"
-                value={name}
-                onChange={(e: any) => handleNameChange(e.target.value)}
-                disabled={loading}
-                autoFocus
-                required
-                fullWidth
-                size="small"
-                InputProps={{
-                  style: { fontSize: "13.5px", borderRadius: 8 },
-                }}
-                helperText="The display name for your company or team workspace."
-              />
-            </Box>
+        {/* ── Mode 1: Main Hub (Join + Existing Orgs + Gated Setup) ── */}
+        {mode === "hub" && (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {/* 1. Existing Workspaces (if user belongs to any) */}
+            {allOrgs.length > 0 && (
+              <Box>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
+                  <DomainIcon sx={{ fontSize: 20, color: "primary.main" }} />
+                  <Typography variant="h6" sx={{ fontWeight: 800 }}>
+                    Your Assigned Workspaces ({allOrgs.length})
+                  </Typography>
+                </Box>
 
-            {/* Slug / URL */}
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13.5px", color: "text.primary" }}>
-                Workspace Web Address
-              </Typography>
-              <TextFieldAny
-                value={displaySlug}
-                onChange={(e: any) => {
-                  setSlugEdited(true);
-                  setCustomSlug(generateSlug(e.target.value));
-                }}
-                disabled={loading}
-                required
-                fullWidth
-                size="small"
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary" }}>
-                        pingme.io/
-                      </Typography>
-                    </InputAdornment>
-                  ),
-                  style: { fontSize: "13.5px", borderRadius: 8 },
-                }}
-                helperText="Custom slug identifier for direct workspace access."
-              />
-            </Box>
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
+                  {allOrgs.map((org) => (
+                    <Card
+                      key={org.id}
+                      variant="outlined"
+                      sx={{
+                        borderRadius: "12px",
+                        bgcolor: "background.paper",
+                        transition: "all 0.15s ease",
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "space-between",
+                        "&:hover": { borderColor: "primary.main", boxShadow: "0 4px 16px rgba(0,0,0,0.08)" },
+                      }}
+                    >
+                      <CardContent sx={{ p: 2.5 }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1.5 }}>
+                          {org.logoUrl ? (
+                            <Box
+                              component="img"
+                              src={org.logoUrl}
+                              sx={{ width: 40, height: 40, borderRadius: "8px", objectFit: "cover" }}
+                            />
+                          ) : (
+                            <Box
+                              sx={{
+                                width: 40,
+                                height: 40,
+                                borderRadius: "8px",
+                                bgcolor: "primary.main",
+                                color: "primary.contrastText",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontWeight: 800,
+                                fontSize: "16px",
+                              }}
+                            >
+                              {org.name.slice(0, 1).toUpperCase()}
+                            </Box>
+                          )}
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 800, lineHeight: 1.2 }} noWrap>
+                              {org.name}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" sx={{ fontSize: "11px" }} noWrap>
+                              pingme.io/{org.slug || org.name.toLowerCase().replace(/\s+/g, "-")}
+                            </Typography>
+                          </Box>
+                        </Box>
 
-            {/* Description */}
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13.5px", color: "text.primary" }}>
-                Description (Optional)
-              </Typography>
-              <TextFieldAny
-                placeholder="What does your team or department collaborate on?"
-                value={description}
-                onChange={(e: any) => setDescription(e.target.value)}
-                disabled={loading}
-                multiline
-                rows={2}
-                fullWidth
-                size="small"
-                InputProps={{
-                  style: { fontSize: "13.5px", borderRadius: 8 },
-                }}
-              />
-            </Box>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 2 }}>
+                          <Chip
+                            label={org.myRole || "Member"}
+                            size="small"
+                            color={org.myRole?.toLowerCase() === "owner" ? "primary" : "default"}
+                            variant="outlined"
+                            sx={{ height: 22, fontSize: "11px", fontWeight: 700 }}
+                          />
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "text.secondary" }}>
+                            <PeopleAltOutlinedIcon sx={{ fontSize: 14 }} />
+                            <Typography variant="caption" sx={{ fontSize: "12px", fontWeight: 600 }}>
+                              {org.industry || "General Workspace"}
+                            </Typography>
+                          </Box>
+                        </Box>
+                      </CardContent>
 
-            {/* Starter Channels */}
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13.5px", color: "text.primary" }}>
-                Initial Channels
-              </Typography>
-
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, my: 0.5 }}>
-                {starterChannels.map((ch) => (
-                  <Chip
-                    key={ch}
-                    icon={<TagIcon sx={{ fontSize: "14px !important" }} />}
-                    label={ch}
-                    onDelete={starterChannels.length > 1 ? () => handleRemoveChannel(ch) : undefined}
-                    size="small"
-                    sx={{ fontWeight: 700, fontSize: "12px", height: 28 }}
-                  />
-                ))}
+                      <Box sx={{ p: 2, pt: 0 }}>
+                        <Button
+                          variant="contained"
+                          fullWidth
+                          size="small"
+                          endIcon={<ArrowForwardIcon sx={{ fontSize: 16 }} />}
+                          onClick={() => onSelectOrg?.(org)}
+                          sx={{
+                            fontWeight: 700,
+                            textTransform: "none",
+                            borderRadius: "8px",
+                            py: 0.85,
+                          }}
+                        >
+                          Launch Workspace
+                        </Button>
+                      </Box>
+                    </Card>
+                  ))}
+                </Box>
               </Box>
+            )}
 
-              <Box sx={{ display: "flex", gap: 1, maxWidth: 380 }}>
-                <TextFieldAny
-                  placeholder="Add channel (e.g. engineering, design)"
-                  value={newChannelInput}
-                  onChange={(e: any) => setNewChannelInput(e.target.value)}
-                  onKeyDown={(e: any) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddChannel();
-                    }
+            {/* 2. Primary Action: Join with an Invite Code */}
+            <Paper
+              variant="outlined"
+              sx={{
+                p: { xs: 3, sm: 4 },
+                borderRadius: "14px",
+                bgcolor: "background.paper",
+                border: "1.5px solid",
+                borderColor: "divider",
+                boxShadow: "0 2px 10px rgba(0,0,0,0.02)",
+              }}
+            >
+              <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2, mb: 2.5 }}>
+                <Box
+                  sx={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: "10px",
+                    bgcolor: "rgba(99, 102, 241, 0.12)",
+                    color: "primary.main",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
                   }}
-                  size="small"
-                  fullWidth
-                  InputProps={{
-                    style: { fontSize: "13px", borderRadius: 8, height: 34 },
-                  }}
-                />
-                <Button
-                  variant="outlined"
-                  size="small"
-                  onClick={handleAddChannel}
-                  disabled={!newChannelInput.trim()}
-                  sx={{ fontWeight: 700, textTransform: "none", px: 2, borderRadius: "8px", height: 34 }}
                 >
-                  Add
-                </Button>
+                  <GroupAddOutlinedIcon sx={{ fontSize: 24 }} />
+                </Box>
+                <Box>
+                  <Typography variant="h6" sx={{ fontWeight: 800 }}>
+                    Join an Existing Workspace
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: "13.5px", mt: 0.25 }}>
+                    Enter the invite code or link provided by your company or team administrator to instantly access your channels and team conversations.
+                  </Typography>
+                </Box>
               </Box>
-            </Box>
 
-            {/* Submit Action */}
-            <Box sx={{ pt: 2 }}>
+              <form onSubmit={handleJoinSubmit}>
+                <Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: 1.5, mt: 2 }}>
+                  <TextFieldAny
+                    placeholder="e.g. ACME-2026 or INV-89XF"
+                    value={joinCode}
+                    onChange={(e: any) => setJoinCode(e.target.value.toUpperCase())}
+                    disabled={loading}
+                    size="small"
+                    fullWidth
+                    sx={{
+                      "& .MuiOutlinedInput-root": {
+                        borderRadius: "8px",
+                        fontWeight: 700,
+                        letterSpacing: "0.05em",
+                      },
+                    }}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <TagIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    disabled={loading || !joinCode.trim()}
+                    sx={{
+                      fontWeight: 700,
+                      textTransform: "none",
+                      px: 3,
+                      borderRadius: "8px",
+                      py: { xs: 1, sm: 0 },
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {loading ? <CircularProgress size={20} color="inherit" /> : "Join Workspace"}
+                  </Button>
+                </Box>
+              </form>
+
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2, fontSize: "12px" }}>
+                💡 Tip: If you were invited via email, click the join link in your email invitation to be added automatically.
+              </Typography>
+            </Paper>
+
+            {/* 3. Gated Action: Organization Creation (Controlled Secondary Choice) */}
+            <Paper
+              variant="outlined"
+              sx={{
+                p: { xs: 3, sm: 3.5 },
+                borderRadius: "14px",
+                bgcolor: "action.hover",
+                border: "1px dashed",
+                borderColor: "divider",
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                alignItems: { xs: "flex-start", sm: "center" },
+                justifyContent: "space-between",
+                gap: 2.5,
+              }}
+            >
+              <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                <Box
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: "10px",
+                    bgcolor: "background.paper",
+                    color: "text.secondary",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    border: "1px solid",
+                    borderColor: "divider",
+                    flexShrink: 0,
+                  }}
+                >
+                  <BusinessIcon sx={{ fontSize: 22 }} />
+                </Box>
+                <Box>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                    Setting up a new organization?
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: "13px" }}>
+                    Establish a new company workspace with custom channels, role-based access, and enterprise billing.
+                  </Typography>
+                </Box>
+              </Box>
+
               <Button
-                type="submit"
-                variant="contained"
+                variant="outlined"
                 color="primary"
-                size="large"
-                disabled={!name.trim() || loading}
-                startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <CheckCircleIcon sx={{ fontSize: 18 }} />}
+                onClick={() => {
+                  setMode("create");
+                  setCreateStep(1);
+                  setError(null);
+                }}
+                startIcon={<AddIcon sx={{ fontSize: 18 }} />}
                 sx={{
                   fontWeight: 700,
                   textTransform: "none",
-                  py: 1.1,
-                  px: 3.5,
                   borderRadius: "8px",
-                  fontSize: "14px",
+                  whiteSpace: "nowrap",
+                  px: 2.5,
+                  alignSelf: { xs: "stretch", sm: "auto" },
                 }}
               >
-                {loading ? "Creating Workspace…" : "Create Workspace & Launch"}
+                Create Workspace
               </Button>
-            </Box>
+            </Paper>
           </Box>
         )}
 
-        {/* FLAT JOIN WORKSPACE FORM (No enclosing paper box) */}
-        {mode === "join" && (
-          <Box
-            component="form"
-            onSubmit={handleJoinSubmit}
+        {/* ── Mode 2: Gated Guided Organization Setup ── */}
+        {mode === "create" && (
+          <Paper
+            variant="outlined"
             sx={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 3,
+              p: { xs: 3, sm: 4.5 },
+              borderRadius: "14px",
+              bgcolor: "background.paper",
+              border: "1px solid",
+              borderColor: "divider",
             }}
           >
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75, maxWidth: 440 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13.5px", color: "text.primary" }}>
-                Workspace Join / Invite Code
-              </Typography>
-              <TextFieldAny
-                placeholder="e.g. ACME-XYZ7"
-                value={joinCode}
-                onChange={(e: any) => setJoinCode(e.target.value)}
-                disabled={loading}
-                autoFocus
-                required
-                fullWidth
-                size="small"
-                inputProps={{ maxLength: 40, style: { textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.08em", fontSize: "14px" } }}
-                InputProps={{
-                  style: { borderRadius: 8 },
-                }}
-                helperText="Ask your workspace administrator or team lead for the 8-character code."
-              />
+            {/* Back to Hub Header */}
+            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 3, pb: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+              <Box>
+                <Button
+                  variant="text"
+                  size="small"
+                  startIcon={<ArrowBackIcon sx={{ fontSize: 16 }} />}
+                  onClick={() => setMode("hub")}
+                  sx={{ fontWeight: 700, textTransform: "none", color: "text.secondary", p: 0, mb: 0.5 }}
+                >
+                  Cancel & Back to Hub
+                </Button>
+                <Typography variant="h5" sx={{ fontWeight: 800 }}>
+                  Create a New Organization
+                </Typography>
+              </Box>
+
+              <Box sx={{ display: "flex", gap: 1 }}>
+                <Chip
+                  label="Step 1: Details"
+                  size="small"
+                  color={createStep === 1 ? "primary" : "default"}
+                  variant={createStep === 1 ? "filled" : "outlined"}
+                  sx={{ fontWeight: 700, fontSize: "11px" }}
+                />
+                <Chip
+                  label="Step 2: Configuration"
+                  size="small"
+                  color={createStep === 2 ? "primary" : "default"}
+                  variant={createStep === 2 ? "filled" : "outlined"}
+                  sx={{ fontWeight: 700, fontSize: "11px" }}
+                />
+              </Box>
             </Box>
 
-            <Box sx={{ pt: 1 }}>
-              <Button
-                type="submit"
-                variant="contained"
-                color="primary"
-                size="large"
-                disabled={!joinCode.trim() || loading}
-                startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <CheckCircleIcon sx={{ fontSize: 18 }} />}
-                sx={{
-                  fontWeight: 700,
-                  textTransform: "none",
-                  py: 1.1,
-                  px: 3.5,
-                  borderRadius: "8px",
-                  fontSize: "14px",
-                }}
-              >
-                {loading ? "Joining Workspace…" : "Join Workspace"}
-              </Button>
-            </Box>
-          </Box>
+            <form onSubmit={handleCreateSubmit}>
+              {createStep === 1 && (
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                      Organization Name *
+                    </Typography>
+                    <TextFieldAny
+                      placeholder="e.g. Acme Corporation or CloudScale Technologies"
+                      value={name}
+                      onChange={(e: any) => handleNameChange(e.target.value)}
+                      fullWidth
+                      size="small"
+                      required
+                      autoFocus
+                    />
+                    <Typography variant="caption" color="text.secondary">
+                      This is the official public name your team members will see.
+                    </Typography>
+                  </Box>
+
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                      Industry / Team Type
+                    </Typography>
+                    <TextFieldAny
+                      select
+                      value={industry}
+                      onChange={(e: any) => setIndustry(e.target.value)}
+                      fullWidth
+                      size="small"
+                    >
+                      {INDUSTRY_OPTIONS.map((opt) => (
+                        <MenuItem key={opt} value={opt}>
+                          {opt}
+                        </MenuItem>
+                      ))}
+                    </TextFieldAny>
+                  </Box>
+
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                      Description (Optional)
+                    </Typography>
+                    <TextFieldAny
+                      placeholder="Briefly describe your company or department..."
+                      value={description}
+                      onChange={(e: any) => setDescription(e.target.value)}
+                      fullWidth
+                      size="small"
+                      multiline
+                      rows={2}
+                    />
+                  </Box>
+
+                  <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5, mt: 2 }}>
+                    <Button
+                      variant="text"
+                      onClick={() => setMode("hub")}
+                      sx={{ textTransform: "none", fontWeight: 700 }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="contained"
+                      disabled={!name.trim()}
+                      onClick={() => setCreateStep(2)}
+                      endIcon={<ArrowForwardIcon sx={{ fontSize: 16 }} />}
+                      sx={{ textTransform: "none", fontWeight: 700, px: 3, borderRadius: "8px" }}
+                    >
+                      Continue to Channels
+                    </Button>
+                  </Box>
+                </Box>
+              )}
+
+              {createStep === 2 && (
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                      Workspace URL Subdomain
+                    </Typography>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+                        pingme.io/
+                      </Typography>
+                      <TextFieldAny
+                        value={displaySlug}
+                        onChange={(e: any) => {
+                          setCustomSlug(generateSlug(e.target.value));
+                          setSlugEdited(true);
+                        }}
+                        size="small"
+                        sx={{ flexGrow: 1 }}
+                      />
+                    </Box>
+                  </Box>
+
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.75 }}>
+                      Starter Channels
+                    </Typography>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
+                      {starterChannels.map((ch) => (
+                        <Chip
+                          key={ch}
+                          label={`#${ch}`}
+                          onDelete={starterChannels.length > 1 ? () => handleRemoveChannel(ch) : undefined}
+                          size="small"
+                          sx={{ fontWeight: 700 }}
+                        />
+                      ))}
+                    </Box>
+                    <Box sx={{ display: "flex", gap: 1 }}>
+                      <TextFieldAny
+                        placeholder="Add channel (e.g. dev, design)..."
+                        value={newChannelInput}
+                        onChange={(e: any) => setNewChannelInput(e.target.value)}
+                        onKeyDown={(e: any) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddChannel();
+                          }
+                        }}
+                        size="small"
+                        sx={{ maxWidth: 260 }}
+                      />
+                      <Button
+                        variant="outlined"
+                        onClick={handleAddChannel}
+                        disabled={!newChannelInput.trim()}
+                        sx={{ textTransform: "none", fontWeight: 700 }}
+                      >
+                        Add
+                      </Button>
+                    </Box>
+                  </Box>
+
+                  <Divider />
+
+                  <Box sx={{ bgcolor: "action.hover", p: 2, borderRadius: "8px" }}>
+                    <FormControlLabel
+                      control={
+                        <Checkbox
+                          checked={ownerConfirmed}
+                          onChange={(e) => setOwnerConfirmed(e.target.checked)}
+                          color="primary"
+                        />
+                      }
+                      label={
+                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: "13px" }}>
+                          I confirm that I am authorized to establish <strong>{name}</strong>. I will be assigned as the Workspace Owner.
+                        </Typography>
+                      }
+                    />
+                  </Box>
+
+                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mt: 1 }}>
+                    <Button
+                      variant="text"
+                      onClick={() => setCreateStep(1)}
+                      startIcon={<ArrowBackIcon sx={{ fontSize: 16 }} />}
+                      sx={{ textTransform: "none", fontWeight: 700 }}
+                    >
+                      Back
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="contained"
+                      disabled={loading || !ownerConfirmed}
+                      sx={{ textTransform: "none", fontWeight: 700, px: 3, borderRadius: "8px" }}
+                    >
+                      {loading ? <CircularProgress size={20} color="inherit" /> : "Complete Setup & Launch"}
+                    </Button>
+                  </Box>
+                </Box>
+              )}
+            </form>
+          </Paper>
         )}
       </Box>
     </Box>

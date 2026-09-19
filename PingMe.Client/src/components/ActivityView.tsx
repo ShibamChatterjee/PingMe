@@ -318,17 +318,14 @@ export function ActivityView({ org, myRole, authToken }: Props) {
       ) : (
         <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0, overflow: "hidden", gap: 2 }}>
           {/* Search and Filters Bar (Single Clean Horizontal Line, Fixed at Top) */}
-          <Paper
-            variant="outlined"
+          <Box
             sx={{
-              p: 1.5,
-              borderRadius: "12px",
-              bgcolor: "background.paper",
               display: "flex",
               alignItems: "center",
               gap: 1.5,
               flexWrap: { xs: "wrap", md: "nowrap" },
               flexShrink: 0,
+              marginTop: 1
             }}
           >
             {/* Big Search Input */}
@@ -445,7 +442,7 @@ export function ActivityView({ org, myRole, authToken }: Props) {
                 <MenuItem value="asc">Oldest First</MenuItem>
               </Select>
             </FormControl>
-          </Paper>
+          </Box>
 
           {error && <Alert severity="error" sx={{ borderRadius: "10px", flexShrink: 0 }}>{error}</Alert>}
 

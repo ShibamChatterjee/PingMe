@@ -36,9 +36,9 @@ export function OrgRail({ orgs, activeOrg, onSwitch, onAddOrg }: Props) {
         alignItems: "center",
         py: 1.75,
         gap: 1.5,
-        bgcolor: "var(--theme-bg)",
+        bgcolor: "var(--theme-rail-bg, var(--theme-bg))",
         borderRight: 1,
-        borderColor: "divider",
+        borderColor: "var(--theme-rail-border, divider)",
         userSelect: "none",
         zIndex: 11,
       }}
@@ -64,7 +64,7 @@ export function OrgRail({ orgs, activeOrg, onSwitch, onAddOrg }: Props) {
         P
       </Box>
 
-      <Box sx={{ width: 24, height: "1px", bgcolor: "divider", my: 0.5 }} />
+      <Box sx={{ width: 24, height: "1px", bgcolor: "var(--theme-rail-border, divider)", my: 0.5 }} />
 
       {/* Orgs List */}
       <Box
@@ -96,10 +96,10 @@ export function OrgRail({ orgs, activeOrg, onSwitch, onAddOrg }: Props) {
                   justifyContent: "center",
                   fontWeight: 700,
                   fontSize: "0.82rem",
-                  bgcolor: isActive ? "primary.main" : "background.paper",
-                  color: isActive ? "primary.contrastText" : "text.primary",
+                  bgcolor: isActive ? "primary.main" : "var(--theme-card, background.paper)",
+                  color: isActive ? "primary.contrastText" : "var(--theme-text, text.primary)",
                   border: 1,
-                  borderColor: isActive ? "primary.main" : "divider",
+                  borderColor: isActive ? "primary.main" : "var(--theme-rail-border, divider)",
                   transition: "all 0.15s ease",
                   "&:hover": {
                     borderColor: "primary.main",
@@ -145,12 +145,13 @@ export function OrgRail({ orgs, activeOrg, onSwitch, onAddOrg }: Props) {
               width: 40,
               height: 40,
               borderRadius: 1.5,
-              border: "1px dashed var(--theme-border)",
-              color: "text.secondary",
+              border: "1px dashed",
+              borderColor: "var(--theme-rail-border, var(--theme-border))",
+              color: "var(--theme-sidebar-muted, text.secondary)",
               "&:hover": {
                 borderColor: "primary.main",
                 color: "primary.main",
-                bgcolor: "action.hover",
+                bgcolor: "var(--theme-sidebar-hover-bg, action.hover)",
               },
             }}
           >

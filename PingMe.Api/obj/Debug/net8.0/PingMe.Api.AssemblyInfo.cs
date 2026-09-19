@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("PingMe.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b11b0310c5a011b9b67add246d9ea9fc933688f3")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+65f0f76f5beba507ef3c3a74cc6093b055189d68")]
 [assembly: System.Reflection.AssemblyProductAttribute("PingMe.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("PingMe.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

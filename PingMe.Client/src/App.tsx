@@ -215,7 +215,11 @@ export default function App() {
     return (
       <ThemeProvider theme={muiTheme}>
         <CssBaseline />
-        <AuthScreen onAuth={handleAuth} />
+        <AuthScreen
+          onAuth={handleAuth}
+          themeKey={themeKey}
+          onSelectTheme={setThemeKey}
+        />
         {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
       </ThemeProvider>
     );
@@ -252,6 +256,13 @@ export default function App() {
           {!activeOrg ? (
             <WorkspaceHubView
               hasActiveOrg={false}
+              allOrgs={myOrgs}
+              username={auth.username}
+              onLogout={handleLogout}
+              onSelectOrg={(org) => {
+                switchOrg(org);
+                setActiveView("overview");
+              }}
               onCreateWorkspace={async (name, description, logoUrl, industry, slug, starterChannels) => {
                 await createOrg({
                   name,
@@ -614,6 +625,13 @@ export default function App() {
               {activeView === "workspace_hub" && (
                 <WorkspaceHubView
                   hasActiveOrg={true}
+                  allOrgs={myOrgs}
+                  username={auth.username}
+                  onLogout={handleLogout}
+                  onSelectOrg={(org) => {
+                    switchOrg(org);
+                    setActiveView("overview");
+                  }}
                   onBackToWorkspace={() => setActiveView("overview")}
                   onCreateWorkspace={async (name, description, logoUrl, industry, slug, starterChannels) => {
                     await createOrg({
