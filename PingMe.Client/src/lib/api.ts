@@ -299,7 +299,15 @@ export async function apiFetch<T>(
 
   const text = await res.text();
 
-  if (!res.ok) throw new Error(`API ${res.status}: ${text || res.statusText}`);
+  if (!res.ok) {
+    let msg = `API ${res.status}: ${text || res.statusText}`;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed.message) msg = parsed.message;
+      else if (parsed.error) msg = parsed.error;
+    } catch {}
+    throw new Error(msg);
+  }
   if (res.status === 204 || !text) return undefined as T;
 
   return JSON.parse(text) as T;
@@ -357,6 +365,34 @@ export const api = {
       hasKeypair: raw.user?.hasKeypair ?? raw.hasKeypair ?? true,
       isNewUser: raw.isNewUser ?? false,
     } as AuthResult;
+  },
+
+  forgotPassword: async (email: string) => {
+    return apiFetch<{ message: string }>("/Auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  resendResetOtp: async (email: string) => {
+    return apiFetch<{ message: string }>("/Auth/resend-reset-otp", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  verifyResetOtp: async (email: string, otp: string) => {
+    return apiFetch<{ resetToken: string }>("/Auth/verify-reset-otp", {
+      method: "POST",
+      body: JSON.stringify({ email, otp }),
+    });
+  },
+
+  resetPassword: async (resetToken: string, newPassword: string, confirmPassword: string) => {
+    return apiFetch<{ message: string }>("/Auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ resetToken, newPassword, confirmPassword }),
+    });
   },
 
   getKeypair: (token: string) =>

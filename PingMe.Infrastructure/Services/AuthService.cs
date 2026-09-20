@@ -14,11 +14,13 @@ public class AuthService : IAuthService
 {
     private readonly IUserRepository _userRepo;
     private readonly IConfiguration _config;
+    private readonly IEmailService _emailService;
     
-    public AuthService(IUserRepository userRepo, IConfiguration config)
+    public AuthService(IUserRepository userRepo, IConfiguration config, IEmailService emailService)
     {
         _userRepo = userRepo;
         _config = config;
+        _emailService = emailService;
     }
 
     public async Task<AuthResponseDto?> RegisterAsync(RegisterDto dto)
@@ -212,5 +214,78 @@ public class AuthService : IAuthService
                 key, SecurityAlgorithms.HmacSha256));
 
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    public async Task<bool> ForgotPasswordAsync(ForgotPasswordDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Email))
+            return false;
+
+        var email = dto.Email.Trim().ToLowerInvariant();
+        var user = await _userRepo.GetByEmailAsync(email);
+        if (user == null)
+        {
+            // Return true so attacker cannot enumerate registered emails
+            return true;
+        }
+
+        var code = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 999999).ToString();
+        var expiresAt = DateTime.UtcNow.AddMinutes(15);
+
+        await _userRepo.UpdateFieldAsync(user.Id, u => u.PasswordResetToken, code);
+        await _userRepo.UpdateFieldAsync(user.Id, u => u.PasswordResetExpiresAt, expiresAt);
+
+        var appBaseUrl = _config["Resend:AppBaseUrl"] ?? "http://localhost:5173";
+        var resetLink = $"{appBaseUrl}/?reset_email={Uri.EscapeDataString(email)}&reset_code={code}";
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _emailService.SendPasswordResetEmailAsync(user.Email, user.Username, code, resetLink);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[AuthService] Failed to send password reset email to {user.Email}: {ex.Message}");
+            }
+        });
+
+        return true;
+    }
+
+    public async Task<bool> ResetPasswordAsync(ResetPasswordDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Token) || string.IsNullOrWhiteSpace(dto.NewPassword))
+            return false;
+
+        if (dto.NewPassword.Length < 6)
+            return false;
+
+        var email = dto.Email.Trim().ToLowerInvariant();
+        var user = await _userRepo.GetByEmailAsync(email);
+        if (user == null)
+            return false;
+
+        if (string.IsNullOrEmpty(user.PasswordResetToken) || user.PasswordResetExpiresAt == null)
+            return false;
+
+        if (user.PasswordResetExpiresAt < DateTime.UtcNow)
+            return false;
+
+        if (!string.Equals(user.PasswordResetToken.Trim(), dto.Token.Trim(), StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var newHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+        await _userRepo.UpdateFieldAsync(user.Id, u => u.PasswordHash, newHash);
+        await _userRepo.UpdateFieldAsync(user.Id, u => u.PasswordResetToken, null);
+        await _userRepo.UpdateFieldAsync(user.Id, u => u.PasswordResetExpiresAt, null);
+
+        // If user was previously google-only, allow local auth now
+        if (user.AuthProvider != "local")
+        {
+            await _userRepo.UpdateFieldAsync(user.Id, u => u.AuthProvider, "local");
+        }
+
+        return true;
     }
 }

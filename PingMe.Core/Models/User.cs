@@ -17,6 +17,8 @@ namespace PingMe.Core.Models
         public string Status { get; set; } = "offline";
         public DateTime LastSeen { get; set; }
         public string? IdentityPublicKey { get; set; }
+        public string? PasswordResetToken { get; set; }
+        public DateTime? PasswordResetExpiresAt { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 }

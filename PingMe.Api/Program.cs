@@ -38,7 +38,10 @@ builder.Services.AddScoped<ITicketRepository, TicketRepository>();
 
 // ── Services ─────────────────────────────────────────────────────────────────
 
+builder.Services.AddSingleton<IRedisService, RedisService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
+builder.Services.AddScoped<IEmailService, ResendEmailService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
 builder.Services.AddScoped<IOrganizationService, OrganizationService>();

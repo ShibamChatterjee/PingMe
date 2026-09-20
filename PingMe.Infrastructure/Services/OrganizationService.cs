@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Configuration;
 using PingMe.Core.DTOs;
 using PingMe.Core.Enums;
 using PingMe.Core.Interfaces;
@@ -19,6 +20,8 @@ public class OrganizationService : IOrganizationService
     private readonly IDirectChatRepository _directChatRepo;
     private readonly IUserRepository _userRepo;
     private readonly INoteService _noteService;
+    private readonly IEmailService _emailService;
+    private readonly IConfiguration _config;
     private readonly IMongoCollection<Message> _messages;
 
     public OrganizationService(
@@ -30,6 +33,8 @@ public class OrganizationService : IOrganizationService
         IDirectChatRepository directChatRepo,
         IUserRepository userRepo,
         INoteService noteService,
+        IEmailService emailService,
+        IConfiguration config,
         MongoDbContext context)
     {
         _orgRepo = orgRepo;
@@ -40,6 +45,8 @@ public class OrganizationService : IOrganizationService
         _directChatRepo = directChatRepo;
         _userRepo = userRepo;
         _noteService = noteService;
+        _emailService = emailService;
+        _config = config;
         _messages = context.GetCollection<Message>("messages");
     }
 
@@ -496,6 +503,26 @@ public class OrganizationService : IOrganizationService
                 NoteType.Invitation,
                 $"Invitation sent to {item.Email} with role {invite.Role} by {inviter?.Username ?? "Owner"}");
 
+            var appBaseUrl = _config["Resend:AppBaseUrl"] ?? "http://localhost:5173";
+            var inviteUrl = $"{appBaseUrl}/?invite={invite.Token}";
+            var emailTo = invite.Email;
+            var orgName = org.Name;
+            var inviterName = inviter?.Username ?? "Admin";
+            var roleName = invite.Role.ToString();
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await _emailService.SendOrganizationInviteEmailAsync(
+                        emailTo, orgName, inviterName, inviteUrl, roleName);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[OrganizationService] Failed to send invite email to {emailTo}: {ex.Message}");
+                }
+            });
+
             responses.Add(new InviteResponseDto
             {
                 Id = invite.Id,
@@ -561,6 +588,27 @@ public class OrganizationService : IOrganizationService
             orgId,
             NoteType.Invitation,
             $"Invitation to {invite.Email} was resent by {actor?.Username ?? "Owner"}");
+
+        var resendBaseUrl = _config["Resend:AppBaseUrl"] ?? "http://localhost:5173";
+        var resendInviteUrl = $"{resendBaseUrl}/?invite={invite.Token}";
+        var resendOrg = await _orgRepo.GetByIdAsync(orgId);
+        var resendEmailTo = invite.Email;
+        var resendOrgName = resendOrg?.Name ?? "Workspace";
+        var resendInviterName = actor?.Username ?? "Admin";
+        var resendRoleName = invite.Role.ToString();
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _emailService.SendOrganizationInviteEmailAsync(
+                    resendEmailTo, resendOrgName, resendInviterName, resendInviteUrl, resendRoleName);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[OrganizationService] Failed to resend invite email to {resendEmailTo}: {ex.Message}");
+            }
+        });
     }
 
     public async Task RevokeInviteAsync(string orgId, string requestingUserId, string inviteId)

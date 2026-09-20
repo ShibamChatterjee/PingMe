@@ -47,8 +47,26 @@ export default function App() {
   const [orgModal, setOrgModal] = useState<OrgModal>(null);
   const [activeView, setActiveView] = useState<NavView>(() => typeof window !== "undefined" && window.innerWidth < 900 ? "channels" : "overview");
   const [globalSearch, setGlobalSearch] = useState("");
-  const [previewInviteToken, setPreviewInviteToken] = useState<string | null>(null);
+  const [previewInviteToken, setPreviewInviteToken] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("invite");
+    if (token) {
+      sessionStorage.setItem("pingme.pendingInvite", token);
+      const newUrl = window.location.pathname;
+      window.history.replaceState({}, document.title, newUrl);
+      return token;
+    }
+    return sessionStorage.getItem("pingme.pendingInvite") || null;
+  });
   const [selectedProfileMember, setSelectedProfileMember] = useState<OrgMember | null>(null);
+
+  // Auto-open invitation accept modal when user is authenticated with a pending invite
+  useEffect(() => {
+    if (auth && previewInviteToken) {
+      setOrgModal("invite_accept");
+    }
+  }, [auth, previewInviteToken]);
 
   // Hook into live .NET Backend API for organizations & roles
   const {
@@ -219,6 +237,7 @@ export default function App() {
           onAuth={handleAuth}
           themeKey={themeKey}
           onSelectTheme={setThemeKey}
+          hasPendingInvite={!!previewInviteToken}
         />
         {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
       </ThemeProvider>
@@ -802,11 +821,13 @@ export default function App() {
             onClose={() => {
               setOrgModal(null);
               setPreviewInviteToken(null);
+              sessionStorage.removeItem("pingme.pendingInvite");
             }}
             onAccepted={(newOrg) => {
               switchOrg(newOrg);
               setOrgModal(null);
               setPreviewInviteToken(null);
+              sessionStorage.removeItem("pingme.pendingInvite");
               setToast(`Welcome to ${newOrg.name}!`);
             }}
           />

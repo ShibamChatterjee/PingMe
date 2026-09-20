@@ -33,6 +33,11 @@ import {
   User,
   Hash,
   Zap,
+  KeyRound,
+  CheckCircle2,
+  ArrowLeft,
+  X,
+  RefreshCw,
 } from "lucide-react";
 
 const TextFieldAny = TextField as any;
@@ -41,6 +46,7 @@ interface Props {
   onAuth: (a: AuthResult, privateKey: string | null, email: string, isSignUp?: boolean) => void;
   themeKey?: string;
   onSelectTheme?: (key: any) => void;
+  hasPendingInvite?: boolean;
 }
 
 const GOOGLE_CLIENT_ID =
@@ -79,7 +85,7 @@ const FEATURES = [
   },
 ];
 
-export function AuthScreen({ onAuth }: Props) {
+export function AuthScreen({ onAuth, hasPendingInvite }: Props) {
   const [tab, setTab] = useState<"login" | "register">("login");
   const [form, setForm] = useState({
     username: "",
@@ -89,7 +95,172 @@ export function AuthScreen({ onAuth }: Props) {
   });
   const [rememberMe, setRememberMe] = useState(!!localStorage.getItem("pingme.rememberEmail"));
   const [showPassword, setShowPassword] = useState(false);
+  
+  // Forgot password state (1 = Email, 2 = Verify OTP, 3 = Reset Password, 4 = Success)
   const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState<1 | 2 | 3 | 4>(1);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotOtp, setForgotOtp] = useState("");
+  const [forgotResetToken, setForgotResetToken] = useState("");
+  const [forgotNewPassword, setForgotNewPassword] = useState("");
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState("");
+  const [forgotShowNewPassword, setForgotShowNewPassword] = useState(false);
+  const [forgotShowConfirmPassword, setForgotShowConfirmPassword] = useState(false);
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotErr, setForgotErr] = useState("");
+  const [forgotSuccess, setForgotSuccess] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [otpTimeRemaining, setOtpTimeRemaining] = useState(600); // 10 minutes (600s)
+
+  // Resend cooldown timer
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  // OTP expiration countdown timer (10 mins)
+  useEffect(() => {
+    if (forgotStep !== 2 || otpTimeRemaining <= 0) return;
+    const timer = setInterval(() => {
+      setOtpTimeRemaining((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [forgotStep, otpTimeRemaining]);
+
+  const formatCountdown = (totalSec: number) => {
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  };
+
+  // Password requirements calculation
+  const pwdCriteria = {
+    length: forgotNewPassword.length >= 8,
+    upper: /[A-Z]/.test(forgotNewPassword),
+    lower: /[a-z]/.test(forgotNewPassword),
+    number: /[0-9]/.test(forgotNewPassword),
+    special: /[!@#$%^&*(),.?":{}|<>\-_=+]/.test(forgotNewPassword),
+    match: forgotNewPassword.length > 0 && forgotNewPassword === forgotConfirmPassword,
+  };
+  const passedCriteriaCount = [
+    pwdCriteria.length,
+    pwdCriteria.upper,
+    pwdCriteria.lower,
+    pwdCriteria.number,
+    pwdCriteria.special,
+  ].filter(Boolean).length;
+
+  const strengthLevel =
+    passedCriteriaCount <= 2 ? "Weak" : passedCriteriaCount <= 4 ? "Medium" : "Strong";
+  const strengthColor =
+    passedCriteriaCount <= 2 ? "#EF4444" : passedCriteriaCount <= 4 ? "#F59E0B" : "#10B981";
+  const isPasswordValid =
+    pwdCriteria.length &&
+    pwdCriteria.upper &&
+    pwdCriteria.lower &&
+    pwdCriteria.number &&
+    pwdCriteria.special &&
+    pwdCriteria.match;
+
+  const handleOpenForgot = () => {
+    setForgotEmail(form.email.trim());
+    setForgotOtp("");
+    setForgotResetToken("");
+    setForgotNewPassword("");
+    setForgotConfirmPassword("");
+    setForgotStep(1);
+    setForgotErr("");
+    setForgotSuccess("");
+    setResendCooldown(0);
+    setOtpTimeRemaining(600);
+    setForgotOpen(true);
+  };
+
+  const handleSendOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanEmail = forgotEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setForgotErr("Please enter a valid email address.");
+      return;
+    }
+    setForgotLoading(true);
+    setForgotErr("");
+    try {
+      await api.forgotPassword(cleanEmail);
+      setForgotStep(2);
+      setForgotSuccess("If an account exists with this email, a verification code has been sent.");
+      setResendCooldown(60);
+      setOtpTimeRemaining(600);
+    } catch (err: any) {
+      setForgotErr(err?.message || "Failed to send verification code. Please try again.");
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || forgotLoading) return;
+    const cleanEmail = forgotEmail.trim().toLowerCase();
+    if (!cleanEmail) return;
+
+    setForgotLoading(true);
+    setForgotErr("");
+    try {
+      await api.resendResetOtp(cleanEmail);
+      setForgotSuccess("A new verification code has been sent to your email.");
+      setResendCooldown(60);
+      setOtpTimeRemaining(600);
+    } catch (err: any) {
+      setForgotErr(err?.message || "Failed to resend verification code.");
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanOtp = forgotOtp.trim();
+    if (!cleanOtp || cleanOtp.length < 4) {
+      setForgotErr("Please enter the verification code sent to your email.");
+      return;
+    }
+
+    setForgotLoading(true);
+    setForgotErr("");
+    try {
+      const res = await api.verifyResetOtp(forgotEmail.trim().toLowerCase(), cleanOtp);
+      setForgotResetToken(res.resetToken);
+      setForgotStep(3);
+      setForgotSuccess("");
+    } catch (err: any) {
+      setForgotErr(err?.message || "Invalid or expired verification code.");
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!isPasswordValid) {
+      setForgotErr("Please fulfill all password requirements before proceeding.");
+      return;
+    }
+
+    setForgotLoading(true);
+    setForgotErr("");
+    try {
+      await api.resetPassword(forgotResetToken, forgotNewPassword, forgotConfirmPassword);
+      setForgotStep(4);
+    } catch (err: any) {
+      setForgotErr(err?.message || "Failed to reset password. Please try again.");
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleReady, setGoogleReady] = useState(false);
@@ -880,6 +1051,23 @@ export function AuthScreen({ onAuth }: Props) {
             </Typography>
           </Box>
 
+          {hasPendingInvite && (
+            <Alert
+              severity="info"
+              sx={{
+                mb: 2.5,
+                borderRadius: "10px",
+                fontSize: "13px",
+                bgcolor: "rgba(37,99,235,0.07)",
+                border: "1px solid rgba(37,99,235,0.22)",
+                color: "#1E3A8A",
+                "& .MuiAlert-icon": { color: "#2563EB" },
+              }}
+            >
+              <strong>Workspace Invitation:</strong> Sign in or register below to accept your pending workspace invite.
+            </Alert>
+          )}
+
           {/* ── Segmented tab control ── */}
           <Box
             sx={{
@@ -1093,7 +1281,7 @@ export function AuthScreen({ onAuth }: Props) {
                 <Button
                   variant="text"
                   size="small"
-                  onClick={() => setForgotOpen(true)}
+                  onClick={handleOpenForgot}
                   sx={{
                     textTransform: "none",
                     color: "#0F172A",
@@ -1255,53 +1443,546 @@ export function AuthScreen({ onAuth }: Props) {
       {/* ── Forgot Password Modal ── */}
       <Dialog
         open={forgotOpen}
-        onClose={() => setForgotOpen(false)}
+        onClose={() => !forgotLoading && setForgotOpen(false)}
         slotProps={{
           paper: {
             sx: {
               bgcolor: "#FFFFFF",
               color: "#0F172A",
               border: "1px solid #E2E8F0",
-              borderRadius: "14px",
-              p: 1,
+              borderRadius: "16px",
+              p: { xs: 2.5, sm: 3 },
               maxWidth: 440,
+              width: "100%",
               boxShadow: "0 24px 48px -12px rgba(15,23,42,0.22)",
               animation: "popIn 0.28s cubic-bezier(0.16,1,0.3,1) both",
             },
           },
         }}
       >
-        <DialogTitle sx={{ fontWeight: 800, fontSize: "18px", color: "#0F172A" }}>
-          Reset Password
+        <DialogTitle sx={{ p: 0, mb: 2 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+            <Box
+              sx={{
+                width: 40,
+                height: 40,
+                borderRadius: "10px",
+                bgcolor:
+                  forgotStep === 4
+                    ? "rgba(16,185,129,0.12)"
+                    : forgotStep === 3
+                    ? "rgba(147,51,234,0.08)"
+                    : "rgba(37,99,235,0.08)",
+                color:
+                  forgotStep === 4
+                    ? "#059669"
+                    : forgotStep === 3
+                    ? "#9333EA"
+                    : "#2563EB",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              {forgotStep === 4 ? (
+                <CheckCircle2 size={22} />
+              ) : forgotStep === 3 ? (
+                <Lock size={22} />
+              ) : (
+                <KeyRound size={22} />
+              )}
+            </Box>
+            <Box>
+              <Typography sx={{ fontWeight: 800, fontSize: "18px", color: "#0F172A", lineHeight: 1.2 }}>
+                {forgotStep === 1
+                  ? "Forgot Password"
+                  : forgotStep === 2
+                  ? "Verify OTP"
+                  : forgotStep === 3
+                  ? "Set New Password"
+                  : "Password Reset Successfully"}
+              </Typography>
+              <Typography sx={{ fontSize: "13px", color: "#64748B", mt: 0.25 }}>
+                {forgotStep === 1
+                  ? "Enter your registered email to receive a 6-digit OTP"
+                  : forgotStep === 2
+                  ? `Enter the code sent to ${forgotEmail}`
+                  : forgotStep === 3
+                  ? "Choose a strong, secure new password"
+                  : "Your password has been updated"}
+              </Typography>
+            </Box>
+          </Box>
         </DialogTitle>
-        <DialogContent>
-          <Typography sx={{ color: "#475569", fontSize: "14px", lineHeight: 1.65 }}>
-            PingMe uses zero-knowledge end-to-end encryption with cryptographic keys derived
-            directly on your local device.
-          </Typography>
-          <Typography
-            sx={{ color: "#0F172A", mt: 1.75, fontSize: "14px", lineHeight: 1.65, fontWeight: 500 }}
-          >
-            To recover access or generate a new keypair, please contact your workspace
-            administrator, or register a new account with your organization.
-          </Typography>
+
+        <DialogContent sx={{ p: 0, mb: 1 }}>
+          {forgotErr && (
+            <Alert severity="error" sx={{ mb: 2, borderRadius: "8px", fontSize: "13px" }}>
+              {forgotErr}
+            </Alert>
+          )}
+
+          {forgotSuccess && (
+            <Alert severity="success" sx={{ mb: 2, borderRadius: "8px", fontSize: "13px" }}>
+              {forgotSuccess}
+            </Alert>
+          )}
+
+          {/* ── STEP 1: Enter Email ── */}
+          {forgotStep === 1 && (
+            <Box component="form" onSubmit={handleSendOtp} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <Typography sx={{ color: "#475569", fontSize: "13px", lineHeight: 1.55 }}>
+                Enter the email address associated with your PingMe account. We will send you a 6-digit one-time password (OTP) valid for 10 minutes.
+              </Typography>
+
+              <TextFieldAny
+                fullWidth
+                size="small"
+                label="Email address"
+                type="email"
+                required
+                value={forgotEmail}
+                onChange={(e: any) => setForgotEmail(e.target.value)}
+                autoFocus
+                placeholder="name@company.com"
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Mail size={16} color="#64748B" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={{
+                  "& .MuiOutlinedInput-root": {
+                    borderRadius: "10px",
+                    bgcolor: "#F8FAFC",
+                  },
+                }}
+              />
+            </Box>
+          )}
+
+          {/* ── STEP 2: Verify OTP ── */}
+          {forgotStep === 2 && (
+            <Box component="form" onSubmit={handleVerifyOtp} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <Typography sx={{ color: "#475569", fontSize: "13px", lineHeight: 1.55 }}>
+                Enter the 6-digit verification code sent to your email.
+              </Typography>
+
+              <TextFieldAny
+                fullWidth
+                size="small"
+                label="6-digit OTP code"
+                required
+                value={forgotOtp}
+                onChange={(e: any) => {
+                  const val = e.target.value.replace(/\D/g, "").slice(0, 6);
+                  setForgotOtp(val);
+                }}
+                onPaste={(e: any) => {
+                  e.preventDefault();
+                  const paste = e.clipboardData?.getData("text")?.replace(/\D/g, "").slice(0, 6);
+                  if (paste) {
+                    setForgotOtp(paste);
+                  }
+                }}
+                autoFocus
+                placeholder="123456"
+                inputProps={{
+                  maxLength: 6,
+                  inputMode: "numeric",
+                  pattern: "[0-9]*",
+                  style: {
+                    letterSpacing: "8px",
+                    fontWeight: 800,
+                    fontSize: "22px",
+                    textAlign: "center",
+                  },
+                }}
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Hash size={18} color="#64748B" />
+                    </InputAdornment>
+                  ),
+                }}
+                sx={{
+                  "& .MuiOutlinedInput-root": {
+                    borderRadius: "10px",
+                    bgcolor: "#F8FAFC",
+                  },
+                }}
+              />
+
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mt: 0.5 }}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.75,
+                    color: otpTimeRemaining < 60 ? "#EF4444" : "#64748B",
+                  }}
+                >
+                  <Clock size={14} />
+                  <Typography
+                    sx={{
+                      fontSize: "12.5px",
+                      fontWeight: 600,
+                      color: otpTimeRemaining < 60 ? "#EF4444" : "#475569",
+                    }}
+                  >
+                    {otpTimeRemaining > 0
+                      ? `Code expires in ${formatCountdown(otpTimeRemaining)}`
+                      : "Code expired. Please request a new OTP."}
+                  </Typography>
+                </Box>
+                <Typography sx={{ fontSize: "11.5px", color: "#94A3B8" }}>
+                  Max 5 attempts
+                </Typography>
+              </Box>
+
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#F8FAFC", p: 1.5, borderRadius: "10px", border: "1px solid #E2E8F0" }}>
+                <Typography sx={{ fontSize: "12.5px", color: "#475569" }}>
+                  Didn't receive the code?
+                </Typography>
+                <Button
+                  size="small"
+                  variant="text"
+                  disabled={resendCooldown > 0 || forgotLoading}
+                  onClick={handleResendOtp}
+                  startIcon={<RefreshCw size={13} />}
+                  sx={{
+                    textTransform: "none",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    color: resendCooldown > 0 ? "#94A3B8" : "#2563EB",
+                    p: 0,
+                    minWidth: "auto",
+                  }}
+                >
+                  {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend OTP"}
+                </Button>
+              </Box>
+            </Box>
+          )}
+
+          {/* ── STEP 3: Reset Password ── */}
+          {forgotStep === 3 && (
+            <Box component="form" onSubmit={handleResetPassword} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <TextFieldAny
+                fullWidth
+                size="small"
+                label="New password"
+                type={forgotShowNewPassword ? "text" : "password"}
+                required
+                value={forgotNewPassword}
+                onChange={(e: any) => setForgotNewPassword(e.target.value)}
+                placeholder="Enter new password"
+                autoFocus
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Lock size={16} color="#64748B" />
+                    </InputAdornment>
+                  ),
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        onClick={() => setForgotShowNewPassword((prev) => !prev)}
+                        edge="end"
+                      >
+                        {forgotShowNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+                sx={{
+                  "& .MuiOutlinedInput-root": {
+                    borderRadius: "10px",
+                    bgcolor: "#F8FAFC",
+                  },
+                }}
+              />
+
+              <TextFieldAny
+                fullWidth
+                size="small"
+                label="Confirm new password"
+                type={forgotShowConfirmPassword ? "text" : "password"}
+                required
+                value={forgotConfirmPassword}
+                onChange={(e: any) => setForgotConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                InputProps={{
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Lock size={16} color="#64748B" />
+                    </InputAdornment>
+                  ),
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        onClick={() => setForgotShowConfirmPassword((prev) => !prev)}
+                        edge="end"
+                      >
+                        {forgotShowConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }}
+                sx={{
+                  "& .MuiOutlinedInput-root": {
+                    borderRadius: "10px",
+                    bgcolor: "#F8FAFC",
+                  },
+                }}
+              />
+
+              {/* Password Strength Meter */}
+              {forgotNewPassword.length > 0 && (
+                <Box sx={{ mt: -0.5 }}>
+                  <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.75 }}>
+                    <Typography sx={{ fontSize: "12px", color: "#64748B", fontWeight: 500 }}>
+                      Password Strength
+                    </Typography>
+                    <Typography sx={{ fontSize: "12px", color: strengthColor, fontWeight: 700 }}>
+                      {strengthLevel}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ display: "flex", gap: 0.75, height: 4 }}>
+                    {[1, 2, 3, 4, 5].map((idx) => (
+                      <Box
+                        key={idx}
+                        sx={{
+                          flex: 1,
+                          borderRadius: "2px",
+                          bgcolor:
+                            idx <= passedCriteriaCount
+                              ? strengthColor
+                              : "#E2E8F0",
+                          transition: "bgcolor 0.2s ease",
+                        }}
+                      />
+                    ))}
+                  </Box>
+                </Box>
+              )}
+
+              {/* Requirements Checklist */}
+              <Box sx={{ bgcolor: "#F8FAFC", p: 1.5, borderRadius: "10px", border: "1px solid #E2E8F0" }}>
+                <Typography sx={{ fontSize: "12px", fontWeight: 700, color: "#334155", mb: 1 }}>
+                  Password Requirements:
+                </Typography>
+                <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0.75 }}>
+                  {[
+                    { label: "8+ characters", ok: pwdCriteria.length },
+                    { label: "Uppercase letter", ok: pwdCriteria.upper },
+                    { label: "Lowercase letter", ok: pwdCriteria.lower },
+                    { label: "Number (0-9)", ok: pwdCriteria.number },
+                    { label: "Special character", ok: pwdCriteria.special },
+                    { label: "Passwords match", ok: pwdCriteria.match },
+                  ].map((req, i) => (
+                    <Box key={i} sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+                      {req.ok ? (
+                        <Check size={13} color="#10B981" strokeWidth={3} />
+                      ) : (
+                        <X size={13} color="#94A3B8" strokeWidth={2.5} />
+                      )}
+                      <Typography
+                        sx={{
+                          fontSize: "11.5px",
+                          color: req.ok ? "#0F172A" : "#64748B",
+                          fontWeight: req.ok ? 600 : 400,
+                        }}
+                      >
+                        {req.label}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Box>
+              </Box>
+            </Box>
+          )}
+
+          {/* ── STEP 4: Success ── */}
+          {forgotStep === 4 && (
+            <Box sx={{ py: 2, textAlign: "center" }}>
+              <Box
+                sx={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: "50%",
+                  bgcolor: "rgba(16,185,129,0.12)",
+                  color: "#059669",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  mx: "auto",
+                  mb: 2,
+                }}
+              >
+                <CheckCircle2 size={32} />
+              </Box>
+              <Typography sx={{ fontWeight: 800, fontSize: "17px", color: "#0F172A", mb: 0.5 }}>
+                Password reset successfully.
+              </Typography>
+              <Typography sx={{ color: "#475569", fontSize: "14px", lineHeight: 1.6 }}>
+                You can now sign in using your new password.
+              </Typography>
+            </Box>
+          )}
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button
-            variant="contained"
-            onClick={() => setForgotOpen(false)}
-            sx={{
-              bgcolor: "#0F172A",
-              color: "#FFFFFF",
-              textTransform: "none",
-              fontWeight: 600,
-              borderRadius: "8px",
-              boxShadow: "none",
-              "&:hover": { bgcolor: "#1E293B", boxShadow: "none" },
-            }}
-          >
-            Got it
-          </Button>
+
+        <DialogActions sx={{ p: 0, pt: 1.5, gap: 1 }}>
+          {/* Step 1 Actions */}
+          {forgotStep === 1 && (
+            <>
+              <Button
+                variant="outlined"
+                disabled={forgotLoading}
+                onClick={() => setForgotOpen(false)}
+                sx={{
+                  textTransform: "none",
+                  fontWeight: 600,
+                  borderRadius: "10px",
+                  borderColor: "#CBD5E1",
+                  color: "#475569",
+                  "&:hover": { borderColor: "#94A3B8", bgcolor: "#F8FAFC" },
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="contained"
+                disabled={forgotLoading || !forgotEmail.trim()}
+                onClick={() => handleSendOtp()}
+                sx={{
+                  flex: 1,
+                  bgcolor: "#0F172A",
+                  color: "#FFFFFF",
+                  textTransform: "none",
+                  fontWeight: 600,
+                  borderRadius: "10px",
+                  boxShadow: "none",
+                  "&:hover": { bgcolor: "#1E293B", boxShadow: "none" },
+                }}
+              >
+                {forgotLoading ? <CircularProgress size={18} color="inherit" /> : "Send OTP"}
+              </Button>
+            </>
+          )}
+
+          {/* Step 2 Actions */}
+          {forgotStep === 2 && (
+            <>
+              <Button
+                variant="outlined"
+                disabled={forgotLoading}
+                onClick={() => {
+                  setForgotStep(1);
+                  setForgotErr("");
+                }}
+                startIcon={<ArrowLeft size={14} />}
+                sx={{
+                  textTransform: "none",
+                  fontWeight: 600,
+                  borderRadius: "10px",
+                  borderColor: "#CBD5E1",
+                  color: "#475569",
+                  "&:hover": { borderColor: "#94A3B8", bgcolor: "#F8FAFC" },
+                }}
+              >
+                Change Email
+              </Button>
+              <Button
+                variant="contained"
+                disabled={forgotLoading || forgotOtp.trim().length < 4}
+                onClick={() => handleVerifyOtp()}
+                sx={{
+                  flex: 1,
+                  bgcolor: "#0F172A",
+                  color: "#FFFFFF",
+                  textTransform: "none",
+                  fontWeight: 600,
+                  borderRadius: "10px",
+                  boxShadow: "none",
+                  "&:hover": { bgcolor: "#1E293B", boxShadow: "none" },
+                }}
+              >
+                {forgotLoading ? <CircularProgress size={18} color="inherit" /> : "Verify OTP"}
+              </Button>
+            </>
+          )}
+
+          {/* Step 3 Actions */}
+          {forgotStep === 3 && (
+            <>
+              <Button
+                variant="outlined"
+                disabled={forgotLoading}
+                onClick={() => {
+                  setForgotStep(2);
+                  setForgotErr("");
+                }}
+                startIcon={<ArrowLeft size={14} />}
+                sx={{
+                  textTransform: "none",
+                  fontWeight: 600,
+                  borderRadius: "10px",
+                  borderColor: "#CBD5E1",
+                  color: "#475569",
+                  "&:hover": { borderColor: "#94A3B8", bgcolor: "#F8FAFC" },
+                }}
+              >
+                Back
+              </Button>
+              <Button
+                variant="contained"
+                disabled={forgotLoading || !isPasswordValid}
+                onClick={() => handleResetPassword()}
+                sx={{
+                  flex: 1,
+                  bgcolor: "#0F172A",
+                  color: "#FFFFFF",
+                  textTransform: "none",
+                  fontWeight: 600,
+                  borderRadius: "10px",
+                  boxShadow: "none",
+                  "&:hover": { bgcolor: "#1E293B", boxShadow: "none" },
+                }}
+              >
+                {forgotLoading ? <CircularProgress size={18} color="inherit" /> : "Reset Password"}
+              </Button>
+            </>
+          )}
+
+          {/* Step 4 Actions */}
+          {forgotStep === 4 && (
+            <Button
+              variant="contained"
+              fullWidth
+              onClick={() => {
+                setForm((prev) => ({ ...prev, email: forgotEmail, password: "" }));
+                setTab("login");
+                setForgotOpen(false);
+              }}
+              sx={{
+                bgcolor: "#0F172A",
+                color: "#FFFFFF",
+                textTransform: "none",
+                fontWeight: 600,
+                borderRadius: "10px",
+                py: 1.2,
+                boxShadow: "none",
+                "&:hover": { bgcolor: "#1E293B", boxShadow: "none" },
+              }}
+            >
+              Go to Login
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
     </Box>

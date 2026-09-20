@@ -504,6 +504,26 @@ function FeatureCard({
             {description}
           </Typography>
         </Box>
+
+        {ctaLabel && (
+          <Box sx={{ mt: "auto", pt: 1 }}>
+            <Button
+              size="small"
+              variant="text"
+              onClick={onClick}
+              sx={{
+                textTransform: "none",
+                fontSize: "12.5px",
+                fontWeight: 600,
+                color: "var(--theme-text)",
+                p: 0,
+                "&:hover": { bgcolor: "transparent", textDecoration: "underline" },
+              }}
+            >
+              {ctaLabel} →
+            </Button>
+          </Box>
+        )}
       </Box>
     </Paper>
   );
