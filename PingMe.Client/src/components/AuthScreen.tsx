@@ -22,11 +22,9 @@ import {
 import {
   ShieldCheck,
   Users,
-  Bell,
   Eye,
   EyeOff,
   Check,
-  CheckCheck,
   Clock,
   Lock,
   Mail,
@@ -63,29 +61,6 @@ const GoogleIcon = () => (
     <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" />
   </svg>
 );
-
-const FEATURES = [
-  {
-    icon: <Zap size={17} />,
-    title: "Real-time messaging",
-    desc: "Instant delivery with live presence and typing indicators.",
-  },
-  {
-    icon: <ShieldCheck size={17} />,
-    title: "End-to-end encrypted",
-    desc: "Client-side key derivation keeps every conversation private.",
-  },
-  {
-    icon: <Users size={17} />,
-    title: "Channels & groups",
-    desc: "Structured team spaces, threads, and direct messages.",
-  },
-  {
-    icon: <Bell size={17} />,
-    title: "Smart notifications",
-    desc: "Live availability with intelligent, quiet-by-default alerts.",
-  },
-];
 
 export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onBackToLanding }: Props) {
   const [tab, setTab] = useState<"login" | "register">(initialTab);
@@ -274,16 +249,6 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
   const [googleReady, setGoogleReady] = useState(false);
   const googleBtnRef = useRef<HTMLDivElement>(null);
 
-  // Delivery status ticker: 0 = Sending, 1 = Sent, 2 = Delivered, 3 = Read
-  const [deliveryStep, setDeliveryStep] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setDeliveryStep((prev) => (prev + 1) % 4);
-    }, 2400);
-    return () => clearInterval(timer);
-  }, []);
-
   // Initialize Google Identity Services
   useEffect(() => {
     const initGoogle = () => {
@@ -298,12 +263,17 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
           cancel_on_tap_outside: true,
         });
 
+        const btnWidth =
+          typeof window !== "undefined"
+            ? Math.min(380, Math.max(240, window.innerWidth - 56))
+            : 360;
+
         if (googleBtnRef.current) {
           googleBtnRef.current.innerHTML = "";
           google.accounts.id.renderButton(googleBtnRef.current, {
             theme: "outline",
             size: "large",
-            width: 380,
+            width: btnWidth,
             text: "continue_with",
             shape: "rectangular",
             logo_alignment: "left",
@@ -440,15 +410,15 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
     <Box
       sx={{
         width: "100%",
-        minHeight: "100vh",
-        height: { md: "100vh" },
+        height: { xs: "100dvh", md: "100vh" },
         display: "flex",
         flexDirection: { xs: "column", md: "row" },
         bgcolor: "#FFFFFF",
         color: "#0F172A",
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-        overflow: { md: "hidden" },
+        overflowY: { xs: "auto", md: "hidden" },
+        overflowX: "hidden",
       }}
     >
       {/* ───────────────────────── ANIMATION KEYFRAMES ───────────────────────── */}
@@ -500,487 +470,185 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
       `}</style>
 
       {/* ═══════════════════════════════════════════════════════════════
-          LEFT — DARK PRODUCT PREVIEW
+          LEFT — CLEAN WHITE WORKSPACE PORTAL PANEL (Desktop md+)
           ═══════════════════════════════════════════════════════════════ */}
       <Box
         sx={{
-          flex: { xs: "none", md: "0 0 50%" },
-          width: { xs: "100%", md: "50%" },
+          flex: { md: "0 0 46%", lg: "0 0 48%" },
+          width: { md: "46%", lg: "48%" },
           height: { md: "100vh" },
-          bgcolor: "#0B1220",
-          borderRight: { md: "1px solid #1E293B" },
-          display: "flex",
+          bgcolor: "#F8FAFC",
+          borderRight: { md: "1px solid #E2E8F0" },
+          display: { xs: "none", md: "flex" },
           flexDirection: "column",
           justifyContent: "space-between",
-          p: { xs: 3, sm: 4, md: 5, lg: 6 },
+          p: { md: 5, lg: 6 },
           position: "relative",
           overflow: "hidden",
         }}
       >
-        {/* Ambient solid accent orbs (no gradients) */}
+        {/* Top Portal Badge */}
         <Box
           sx={{
-            position: "absolute",
-            top: -140,
-            right: -120,
-            width: 340,
-            height: 340,
-            borderRadius: "50%",
-            bgcolor: "#0F1E38",
-            opacity: 0.55,
-            filter: "blur(60px)",
-            pointerEvents: "none",
-            animation: "floatY 12s ease-in-out infinite",
-          }}
-        />
-        <Box
-          sx={{
-            position: "absolute",
-            bottom: -160,
-            left: -140,
-            width: 320,
-            height: 320,
-            borderRadius: "50%",
-            bgcolor: "#12233F",
-            opacity: 0.5,
-            filter: "blur(70px)",
-            pointerEvents: "none",
-            animation: "floatY 15s ease-in-out infinite",
-            animationDelay: "2s",
-          }}
-        />
-
-        {/* ── Brand bar ── */}
-        <Box
-          sx={{
-            position: "relative",
-            zIndex: 2,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            mb: 4,
-            animation: "fadeInUp 0.6s cubic-bezier(0.16,1,0.3,1) both",
+            animation: "fadeInUp 0.5s cubic-bezier(0.16,1,0.3,1) both",
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
             <Box
               sx={{
-                width: 38,
-                height: 38,
-                borderRadius: "11px",
-                bgcolor: "#FFFFFF",
+                width: 34,
+                height: 34,
+                borderRadius: "9px",
+                bgcolor: "#0F172A",
+                color: "#FFFFFF",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                color: "#0B1220",
                 fontWeight: 800,
-                fontSize: "19px",
-                boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
+                fontSize: "17px",
               }}
             >
               P
             </Box>
-            <Typography
-              sx={{
-                fontWeight: 800,
-                letterSpacing: "-0.02em",
-                color: "#FFFFFF",
-                fontSize: "19px",
-              }}
-            >
+            <Typography sx={{ fontWeight: 800, color: "#0F172A", fontSize: "17px", letterSpacing: "-0.02em" }}>
               PingMe
             </Typography>
-            <Box
-              sx={{
-                px: 1,
-                py: 0.3,
-                borderRadius: "6px",
-                bgcolor: "#1E293B",
-                border: "1px solid #334155",
-                color: "#94A3B8",
-                fontSize: "10.5px",
-                fontWeight: 700,
-                letterSpacing: "0.08em",
-              }}
-            >
-              MESSAGING
-            </Box>
+          </Box>
+          <Box
+            sx={{
+              px: 1.25,
+              py: 0.4,
+              borderRadius: "999px",
+              bgcolor: "#FFFFFF",
+              border: "1px solid #E2E8F0",
+              color: "#475569",
+              fontSize: "11px",
+              fontWeight: 700,
+              letterSpacing: "0.06em",
+            }}
+          >
+            WORKSPACE PORTAL
           </Box>
         </Box>
-        {/* ── Headline ── */}
+
+        {/* Center Security & Routing Summary */}
         <Box
           sx={{
-            position: "relative",
-            zIndex: 2,
-            mb: 4,
-            animation: "fadeInUp 0.7s cubic-bezier(0.16,1,0.3,1) both",
+            maxWidth: 460,
+            my: "auto",
+            animation: "fadeInUp 0.6s cubic-bezier(0.16,1,0.3,1) both",
             animationDelay: "0.08s",
           }}
         >
           <Typography
             sx={{
               fontWeight: 800,
-              letterSpacing: "-0.035em",
-              lineHeight: 1.12,
-              fontSize: { xs: "2rem", sm: "2.4rem", lg: "2.8rem" },
-              color: "#FFFFFF",
+              letterSpacing: "-0.03em",
+              lineHeight: 1.15,
+              fontSize: { md: "2rem", lg: "2.35rem" },
+              color: "#0F172A",
               mb: 1.5,
             }}
           >
-            Where conversations
-            feel instant.
+            Access your encrypted team hub.
           </Typography>
           <Typography
             sx={{
-              color: "#94A3B8",
-              fontSize: { xs: "14.5px", sm: "15.5px" },
-              lineHeight: 1.6,
-              maxWidth: 750,
+              color: "#475569",
+              fontSize: "15px",
+              lineHeight: 1.65,
+              mb: 3.5,
             }}
           >
-            Real-time messaging, presence, and secure encrypted collaboration — all brought together in one beautifully fast, modern workspace. Connect with your team, share ideas instantly, stay available when it matters, and keep every conversation private and protected.
+            Sign in to resume your active organizations, or create an account to start a new workspace or join via invite code.
           </Typography>
-        </Box>
 
-        {/* ── Chat preview card ── */}
-        <Box
-          sx={{
-            position: "relative",
-            zIndex: 2,
-            width: "100%",
-            maxWidth: 750,
-            mx: "auto",
-            animation: "popIn 0.8s cubic-bezier(0.16,1,0.3,1) both",
-            animationDelay: "0.18s",
-          }}
-        >
+          {/* Clean Flat White Readiness Card */}
           <Box
             sx={{
-              bgcolor: "#111C33",
+              bgcolor: "#FFFFFF",
+              border: "1px solid #E2E8F0",
               borderRadius: "16px",
-              border: "1px solid #1E293B",
-              boxShadow: "0 24px 48px -12px rgba(0,0,0,0.55)",
-              overflow: "hidden",
-              p: 2.25,
+              p: 2.75,
+              boxShadow: "0 8px 24px -10px rgba(15,23,42,0.06)",
               display: "flex",
               flexDirection: "column",
               gap: 2,
             }}
           >
-            {/* Header */}
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                pb: 1.75,
-                borderBottom: "1px solid #1E293B",
-              }}
-            >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+            {[
+              {
+                icon: <ShieldCheck size={18} color="#059669" />,
+                bg: "#ECFDF5",
+                border: "#A7F3D0",
+                title: "Client-Side Key Protection",
+                desc: "Libsodium identity keys are derived locally on sign in.",
+              },
+              {
+                icon: <Zap size={18} color="#2563EB" />,
+                bg: "#EFF6FF",
+                border: "#BFDBFE",
+                title: "Instant Workspace Routing",
+                desc: "Returning members enter their active workspace immediately.",
+              },
+              {
+                icon: <Users size={18} color="#6D28D9" />,
+                bg: "#F5F3FF",
+                border: "#DDD6FE",
+                title: "Guided Team Onboarding",
+                desc: "New accounts can join with an invite code or launch an org.",
+              },
+            ].map((item) => (
+              <Box key={item.title} sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}>
                 <Box
                   sx={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: "8px",
-                    bgcolor: "#1E293B",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#94A3B8",
-                  }}
-                >
-                  <Hash size={15} />
-                </Box>
-                <Box>
-                  <Typography
-                    sx={{ fontWeight: 700, fontSize: "13.5px", color: "#FFFFFF", lineHeight: 1.2 }}
-                  >
-                    product-engineering
-                  </Typography>
-                  <Typography sx={{ fontSize: "11px", color: "#64748B" }}>
-                    18 members • active now
-                  </Typography>
-                </Box>
-              </Box>
-
-              <Box sx={{ display: "flex", alignItems: "center" }}>
-                {[
-                  { i: "LK", bg: "#334155" },
-                  { i: "MR", bg: "#1E40AF" },
-                  { i: "+4", bg: "#475569" },
-                ].map((a, idx) => (
-                  <Box
-                    key={a.i}
-                    sx={{
-                      width: 26,
-                      height: 26,
-                      borderRadius: "50%",
-                      bgcolor: a.bg,
-                      color: "#FFFFFF",
-                      fontSize: "10px",
-                      fontWeight: 700,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      border: "2px solid #111C33",
-                      ml: idx === 0 ? 0 : -0.9,
-                    }}
-                  >
-                    {a.i}
-                  </Box>
-                ))}
-              </Box>
-            </Box>
-
-            {/* Message 1 — incoming */}
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 1.5,
-                animation: "slideInLeft 0.6s cubic-bezier(0.16,1,0.3,1) both",
-                animationDelay: "0.5s",
-              }}
-            >
-              <Box sx={{ position: "relative", flexShrink: 0 }}>
-                <Box
-                  sx={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: "50%",
-                    bgcolor: "#1E40AF",
-                    color: "#FFFFFF",
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  MR
-                </Box>
-                <Box
-                  sx={{
-                    position: "absolute",
-                    bottom: -1,
-                    right: -1,
-                    width: 9,
-                    height: 9,
-                    borderRadius: "50%",
-                    bgcolor: "#10B981",
-                    border: "2px solid #111C33",
-                  }}
-                />
-              </Box>
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.4 }}>
-                  <Typography sx={{ fontWeight: 700, fontSize: "12.5px", color: "#FFFFFF" }}>
-                    Maya Rivera
-                  </Typography>
-                  <Typography sx={{ fontSize: "11px", color: "#64748B" }}>10:42 AM</Typography>
-                </Box>
-                <Box
-                  sx={{
-                    p: 1.35,
-                    bgcolor: "#182441",
-                    border: "1px solid #24314F",
-                    borderRadius: "3px 12px 12px 12px",
-                    color: "#E2E8F0",
-                    fontSize: "13px",
-                    lineHeight: 1.5,
-                  }}
-                >
-                  The new low-latency message streaming is live on staging. Everything feels
-                  instantaneous!
-                </Box>
-              </Box>
-            </Box>
-
-            {/* Message 2 — outgoing with live delivery state */}
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "flex-end",
-                gap: 0.6,
-                animation: "popIn 0.6s cubic-bezier(0.16,1,0.3,1) both",
-                animationDelay: "1.05s",
-              }}
-            >
-              <Box
-                sx={{
-                  maxWidth: "85%",
-                  p: 1.35,
-                  bgcolor: "#2563EB",
-                  color: "#FFFFFF",
-                  borderRadius: "12px 12px 3px 12px",
-                  fontSize: "13px",
-                  lineHeight: 1.5,
-                  boxShadow: "0 6px 18px -6px rgba(37,99,235,0.5)",
-                }}
-              >
-                Awesome work! Client-side decryption and presence sync are all passing tests.
-              </Box>
-
-              <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, pr: 0.5 }}>
-                <Typography sx={{ fontSize: "11px", color: "#64748B" }}>10:43 AM</Typography>
-                <Box
-                  key={deliveryStep}
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 0.4,
-                    animation: "tickFade 0.3s ease both",
-                  }}
-                >
-                  {deliveryStep === 0 && (
-                    <>
-                      <Clock size={12} color="#64748B" />
-                      <Typography sx={{ fontSize: "10.5px", color: "#64748B" }}>Sending</Typography>
-                    </>
-                  )}
-                  {deliveryStep === 1 && (
-                    <>
-                      <Check size={13} color="#94A3B8" />
-                      <Typography sx={{ fontSize: "10.5px", color: "#94A3B8" }}>Sent</Typography>
-                    </>
-                  )}
-                  {deliveryStep === 2 && (
-                    <>
-                      <CheckCheck size={14} color="#94A3B8" />
-                      <Typography sx={{ fontSize: "10.5px", color: "#94A3B8" }}>
-                        Delivered
-                      </Typography>
-                    </>
-                  )}
-                  {deliveryStep === 3 && (
-                    <>
-                      <CheckCheck size={14} color="#60A5FA" />
-                      <Typography
-                        sx={{ fontSize: "10.5px", color: "#60A5FA", fontWeight: 600 }}
-                      >
-                        Read
-                      </Typography>
-                    </>
-                  )}
-                </Box>
-              </Box>
-            </Box>
-
-            {/* Typing indicator */}
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 1,
-                pt: 0.5,
-                animation: "fadeIn 0.6s ease both",
-                animationDelay: "1.5s",
-              }}
-            >
-              <Box
-                sx={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 1,
-                  px: 1.35,
-                  py: 0.7,
-                  borderRadius: "18px",
-                  bgcolor: "#182441",
-                  border: "1px solid #24314F",
-                }}
-              >
-                <Box sx={{ display: "flex", alignItems: "center", gap: "3px" }}>
-                  {[0, 0.2, 0.4].map((d) => (
-                    <Box
-                      key={d}
-                      sx={{
-                        width: 5,
-                        height: 5,
-                        borderRadius: "50%",
-                        bgcolor: "#93C5FD",
-                        animation: "typingBounce 1.2s infinite ease-in-out",
-                        animationDelay: `${d}s`,
-                      }}
-                    />
-                  ))}
-                </Box>
-                <Typography sx={{ fontSize: "11.5px", color: "#94A3B8", fontWeight: 500 }}>
-                  David Chen is typing…
-                </Typography>
-              </Box>
-            </Box>
-          </Box>
-        </Box>
-
-        {/* ── Feature grid ── */}
-        <Box
-          sx={{
-            position: "relative",
-            zIndex: 2,
-            mt: { xs: 4, md: 4 },
-            animation: "fadeInUp 0.8s cubic-bezier(0.16,1,0.3,1) both",
-            animationDelay: "0.3s",
-          }}
-        >
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" },
-              gap: 1.5,
-              maxWidth: 750,
-              mx: "auto",
-            }}
-          >
-            {FEATURES.map((f, i) => (
-              <Box
-                key={f.title}
-                sx={{
-                  p: 1.6,
-                  bgcolor: "#111C33",
-                  borderRadius: "12px",
-                  border: "1px solid #1E293B",
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: 1.35,
-                  transition: "transform 0.25s ease, border-color 0.25s ease, background-color 0.25s ease",
-                  animation: "fadeInUp 0.6s cubic-bezier(0.16,1,0.3,1) both",
-                  animationDelay: `${0.35 + i * 0.08}s`,
-                  "&:hover": {
-                    transform: "translateY(-3px)",
-                    borderColor: "#334155",
-                    bgcolor: "#132038",
-                  },
-                }}
-              >
-                <Box
-                  sx={{
-                    width: 34,
-                    height: 34,
+                    width: 36,
+                    height: 36,
                     borderRadius: "9px",
-                    bgcolor: "#1E293B",
-                    color: "#60A5FA",
+                    bgcolor: item.bg,
+                    border: `1px solid ${item.border}`,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     flexShrink: 0,
                   }}
                 >
-                  {f.icon}
+                  {item.icon}
                 </Box>
                 <Box>
-                  <Typography sx={{ fontWeight: 700, fontSize: "12.5px", color: "#FFFFFF" }}>
-                    {f.title}
+                  <Typography sx={{ fontWeight: 700, fontSize: "13.5px", color: "#0F172A" }}>
+                    {item.title}
                   </Typography>
-                  <Typography
-                    sx={{ fontSize: "11.5px", color: "#94A3B8", lineHeight: 1.45, mt: 0.3 }}
-                  >
-                    {f.desc}
+                  <Typography sx={{ fontSize: "12.5px", color: "#64748B", lineHeight: 1.5, mt: 0.2 }}>
+                    {item.desc}
                   </Typography>
                 </Box>
               </Box>
             ))}
+          </Box>
+        </Box>
+
+        {/* Bottom Subtle Flow Note */}
+        <Box
+          sx={{
+            pt: 2.5,
+            borderTop: "1px solid #E2E8F0",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <Typography sx={{ fontSize: "12px", fontWeight: 600, color: "#64748B" }}>
+            Protected by TLS + End-to-End Encryption
+          </Typography>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+            <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: "#10B981" }} />
+            <Typography sx={{ fontSize: "12px", fontWeight: 700, color: "#059669" }}>
+              Systems Online
+            </Typography>
           </Box>
         </Box>
       </Box>
@@ -990,16 +658,18 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
           ═══════════════════════════════════════════════════════════════ */}
       <Box
         sx={{
-          flex: { xs: "none", md: "0 0 50%" },
-          width: { xs: "100%", md: "50%" },
+          flex: { xs: "1 0 auto", md: "0 0 54%", lg: "0 0 52%" },
+          width: { xs: "100%", md: "54%", lg: "52%" },
+          minHeight: { xs: "100dvh", md: "100vh" },
           height: { md: "100vh" },
           bgcolor: "#FFFFFF",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          justifyContent: "center",
-          p: { xs: 3, sm: 5, md: 6, lg: 7 },
-          overflowY: "auto",
+          justifyContent: { xs: "flex-start", sm: "center" },
+          px: { xs: 2.5, sm: 5, md: 6, lg: 7 },
+          py: { xs: 3.5, sm: 5 },
+          overflowY: { md: "auto" },
         }}
       >
         <Box

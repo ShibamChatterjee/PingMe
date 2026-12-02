@@ -116,7 +116,7 @@ export default function App() {
   // Theme Management
   const [themeKey, setThemeKey] = useState<ThemeKey>(() => {
     const saved = localStorage.getItem("pingme.palette.theme") as ThemeKey;
-    return saved && THEMES[saved] ? saved : "terracotta";
+    return saved && THEMES[saved] ? saved : "navy";
   });
 
   const muiTheme = getMuiTheme(themeKey);
@@ -251,7 +251,7 @@ export default function App() {
         <CssBaseline />
         {authMode === "landing" && !previewInviteToken ? (
           <LandingPage
-            onGetStarted={() => setAuthMode("register")}
+            onGetStarted={() => setAuthMode("login")}
             onSignIn={() => setAuthMode("login")}
           />
         ) : (
