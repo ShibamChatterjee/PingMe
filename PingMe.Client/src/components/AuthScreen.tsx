@@ -95,7 +95,8 @@ export function AuthScreen({ onAuth, hasPendingInvite }: Props) {
   });
   const [rememberMe, setRememberMe] = useState(!!localStorage.getItem("pingme.rememberEmail"));
   const [showPassword, setShowPassword] = useState(false);
-  
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   // Forgot password state (1 = Email, 2 = Verify OTP, 3 = Reset Password, 4 = Success)
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotStep, setForgotStep] = useState<1 | 2 | 3 | 4>(1);
@@ -1252,6 +1253,54 @@ export function AuthScreen({ onAuth, hasPendingInvite }: Props) {
                 }}
               />
             </Box>
+            {tab === "register" && (
+              <Box sx={{ animation: "fadeInUp 0.4s ease both" }}>
+                <Typography sx={{ color: "#0F172A", fontWeight: 600, mb: 0.75, fontSize: "13px" }}>
+                  Confirm Password
+                </Typography>
+                <TextFieldAny
+                  placeholder="Confirm your password"
+                  type={showConfirmPassword ? "text" : "password"}
+                  value={form.confirmPassword}
+                  onChange={(e: any) => setForm((f) => ({ ...f, confirmPassword: e.target.value }))}
+                  fullWidth
+                  size="small"
+                  autoComplete="new-password"
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Lock size={16} color="#64748B" />
+                      </InputAdornment>
+                    ),
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          size="small"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          edge="end"
+                          sx={{ color: "#64748B" }}
+                        >
+                          {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }}
+                  sx={{
+                    "& .MuiOutlinedInput-root": {
+                      borderRadius: "9px",
+                      bgcolor: "#FFFFFF",
+                      color: "#0F172A",
+                      fontSize: "14px",
+                      transition: "box-shadow 0.2s ease",
+                      "& fieldset": { borderColor: "#CBD5E1", transition: "border-color 0.2s ease" },
+                      "&:hover fieldset": { borderColor: "#94A3B8" },
+                      "&.Mui-focused fieldset": { borderColor: "#0F172A", borderWidth: "1.5px" },
+                      "&.Mui-focused": { boxShadow: "0 0 0 4px rgba(15,23,42,0.06)" },
+                    },
+                  }}
+                />
+              </Box>
+            )}
             {tab === "login" && (
               <Box
                 sx={{
@@ -1471,14 +1520,14 @@ export function AuthScreen({ onAuth, hasPendingInvite }: Props) {
                   forgotStep === 4
                     ? "rgba(16,185,129,0.12)"
                     : forgotStep === 3
-                    ? "rgba(147,51,234,0.08)"
-                    : "rgba(37,99,235,0.08)",
+                      ? "rgba(147,51,234,0.08)"
+                      : "rgba(37,99,235,0.08)",
                 color:
                   forgotStep === 4
                     ? "#059669"
                     : forgotStep === 3
-                    ? "#9333EA"
-                    : "#2563EB",
+                      ? "#9333EA"
+                      : "#2563EB",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -1498,19 +1547,19 @@ export function AuthScreen({ onAuth, hasPendingInvite }: Props) {
                 {forgotStep === 1
                   ? "Forgot Password"
                   : forgotStep === 2
-                  ? "Verify OTP"
-                  : forgotStep === 3
-                  ? "Set New Password"
-                  : "Password Reset Successfully"}
+                    ? "Verify OTP"
+                    : forgotStep === 3
+                      ? "Set New Password"
+                      : "Password Reset Successfully"}
               </Typography>
               <Typography sx={{ fontSize: "13px", color: "#64748B", mt: 0.25 }}>
                 {forgotStep === 1
                   ? "Enter your registered email to receive a 6-digit OTP"
                   : forgotStep === 2
-                  ? `Enter the code sent to ${forgotEmail}`
-                  : forgotStep === 3
-                  ? "Choose a strong, secure new password"
-                  : "Your password has been updated"}
+                    ? `Enter the code sent to ${forgotEmail}`
+                    : forgotStep === 3
+                      ? "Choose a strong, secure new password"
+                      : "Your password has been updated"}
               </Typography>
             </Box>
           </Box>
