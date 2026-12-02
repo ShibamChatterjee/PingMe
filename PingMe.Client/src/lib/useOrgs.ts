@@ -21,7 +21,7 @@ export function useOrgs(token: string | null) {
   const [members, setMembers] = useState<MemberResponseDto[]>([]);
   const [invites, setInvites] = useState<InviteResponseDto[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(token));
   const [error, setError] = useState<string | null>(null);
 
   // Refresh organization list
@@ -82,6 +82,13 @@ export function useOrgs(token: string | null) {
     if (token) {
       setLoading(true);
       refreshOrgs().finally(() => setLoading(false));
+    } else {
+      setOrgs([]);
+      setActiveOrg(null);
+      setMembers([]);
+      setInvites([]);
+      setGroups([]);
+      setLoading(false);
     }
   }, [token, refreshOrgs]);
 

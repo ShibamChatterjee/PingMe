@@ -23,6 +23,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "emoji-picker-react": "^4.20.1",
+    "framer-motion": "^11.18.2",
     "gif-picker-react": "^2.0.0",
     "libsodium-wrappers-sumo": "^0.8.4",
     "lucide-react": "^1.35.0",

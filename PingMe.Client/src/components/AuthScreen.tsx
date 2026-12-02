@@ -47,6 +47,8 @@ interface Props {
   themeKey?: string;
   onSelectTheme?: (key: any) => void;
   hasPendingInvite?: boolean;
+  initialTab?: "login" | "register";
+  onBackToLanding?: () => void;
 }
 
 const GOOGLE_CLIENT_ID =
@@ -85,8 +87,13 @@ const FEATURES = [
   },
 ];
 
-export function AuthScreen({ onAuth, hasPendingInvite }: Props) {
-  const [tab, setTab] = useState<"login" | "register">("login");
+export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onBackToLanding }: Props) {
+  const [tab, setTab] = useState<"login" | "register">(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+    setErr("");
+  }, [initialTab]);
   const [form, setForm] = useState({
     username: "",
     email: localStorage.getItem("pingme.rememberEmail") || "",
@@ -1010,6 +1017,26 @@ export function AuthScreen({ onAuth, hasPendingInvite }: Props) {
               animation: "fadeInUp 0.6s cubic-bezier(0.16,1,0.3,1) both",
             }}
           >
+            {onBackToLanding && (
+              <Button
+                variant="text"
+                size="small"
+                startIcon={<ArrowLeft size={15} />}
+                onClick={onBackToLanding}
+                sx={{
+                  textTransform: "none",
+                  color: "#64748B",
+                  fontWeight: 600,
+                  fontSize: "13px",
+                  p: 0,
+                  mb: 2,
+                  minWidth: "auto",
+                  "&:hover": { color: "#0F172A", bgcolor: "transparent" },
+                }}
+              >
+                Back to overview
+              </Button>
+            )}
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 2.5 }}>
               <Box
                 sx={{

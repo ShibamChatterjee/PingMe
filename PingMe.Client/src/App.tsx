@@ -14,6 +14,7 @@ import { buildFullOrganization, type FullOrganization, type OrgMember } from "./
 import { api, type OrgRole, type OrganizationResponseDto } from "./lib/api";
 import { initSodium, deriveKeyFromUserId } from "./lib/crypto";
 
+import { LandingPage } from "./components/LandingPage";
 import { AuthScreen } from "./components/AuthScreen";
 import { OrgRail } from "./components/OrgRail";
 import { OrgHeader } from "./components/OrgHeader";
@@ -35,7 +36,7 @@ import { Toast } from "./components/Toast";
 import { clearKeyCache } from "./lib/keyBundleCache";
 import { useTickets } from "./lib/useTickets";
 import { useCall, type CallEndRecord } from "./lib/useCall";
-import { ThemeProvider, CssBaseline, Box, Typography, Button, Paper, Chip } from "@mui/material";
+import { ThemeProvider, CssBaseline, Box, Typography, Button, Paper, Chip, CircularProgress } from "@mui/material";
 import { getMuiTheme, applyThemeVariables, type ThemeKey, THEMES } from "./theme";
 
 type OrgModal = "create" | "join" | "settings" | "invite" | "invite_accept" | null;
@@ -59,6 +60,10 @@ export default function App() {
     }
     return sessionStorage.getItem("pingme.pendingInvite") || null;
   });
+  const [authMode, setAuthMode] = useState<"landing" | "login" | "register">(() =>
+    previewInviteToken ? "login" : "landing",
+  );
+  const [justSignedUp, setJustSignedUp] = useState(false);
   const [selectedProfileMember, setSelectedProfileMember] = useState<OrgMember | null>(null);
 
   // Auto-open invitation accept modal when user is authenticated with a pending invite
@@ -75,6 +80,8 @@ export default function App() {
     members: activeMembers,
     invites: activeInvites,
     groups: activeGroups,
+    loading: orgsLoading,
+    refreshOrgs,
     switchOrg,
     createOrg,
     updateOrg,
@@ -165,7 +172,7 @@ export default function App() {
     stopScreenShare,
   } = useCall(chat.hub, auth?.userId ?? null, getMember, auth?.token ?? null, handleCallEnded);
 
-  const handleAuth = (data: AuthResult, privateKey: string | null, email: string) => {
+  const handleAuth = (data: AuthResult, privateKey: string | null, email: string, isSignUp?: boolean) => {
     storeAuth(data);
     if (email) storeAuthEmail(email);
     if (privateKey) {
@@ -173,6 +180,7 @@ export default function App() {
       setMyPrivateKey(privateKey);
     }
     clearKeyCache();
+    setJustSignedUp(Boolean(isSignUp || data.isNewUser));
     setAuth(data);
     setToast(`Welcome, ${data.username}!`);
   };
@@ -183,13 +191,21 @@ export default function App() {
     clearKeyCache();
     setAuth(null);
     setMyPrivateKey(null);
+    setJustSignedUp(false);
+    setAuthMode("landing");
     setToast("Logged out successfully.");
   };
 
   // Auto-redirect to Sign In / Sign Up when JWT token expires
   useEffect(() => {
     const handleUnauthorized = () => {
-      handleLogout();
+      storeAuth(null);
+      localStorage.removeItem("pingme.activeOrg");
+      clearKeyCache();
+      setAuth(null);
+      setMyPrivateKey(null);
+      setJustSignedUp(false);
+      setAuthMode("login");
       setToast("Session expired. Please sign in again.");
     };
 
@@ -228,18 +244,54 @@ export default function App() {
     }));
   }, [activeMembers]);
 
-  // 1. Auth Screens
+  // 1. Public Landing & Auth Screens
   if (!auth) {
     return (
       <ThemeProvider theme={muiTheme}>
         <CssBaseline />
-        <AuthScreen
-          onAuth={handleAuth}
-          themeKey={themeKey}
-          onSelectTheme={setThemeKey}
-          hasPendingInvite={!!previewInviteToken}
-        />
+        {authMode === "landing" && !previewInviteToken ? (
+          <LandingPage
+            onGetStarted={() => setAuthMode("register")}
+            onSignIn={() => setAuthMode("login")}
+          />
+        ) : (
+          <AuthScreen
+            onAuth={handleAuth}
+            themeKey={themeKey}
+            onSelectTheme={setThemeKey}
+            hasPendingInvite={!!previewInviteToken}
+            initialTab={authMode === "register" ? "register" : "login"}
+            onBackToLanding={() => setAuthMode("landing")}
+          />
+        )}
         {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
+      </ThemeProvider>
+    );
+  }
+
+  // Smooth loading state on Sign In while fetching user's workspaces
+  if (orgsLoading && !activeOrg && !justSignedUp) {
+    return (
+      <ThemeProvider theme={muiTheme}>
+        <CssBaseline />
+        <Box
+          sx={{
+            width: "100vw",
+            height: "100vh",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 2,
+            bgcolor: "background.default",
+            color: "text.primary",
+          }}
+        >
+          <CircularProgress size={34} />
+          <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+            Loading your workspace…
+          </Typography>
+        </Box>
       </ThemeProvider>
     );
   }
@@ -259,26 +311,30 @@ export default function App() {
       >
         {/* Main Application Container */}
         <Box sx={{ display: "flex", flexGrow: 1, overflow: "hidden", minHeight: 0 }}>
-          {/* Rail 1: Organization Switcher Rail */}
-          <OrgRail
-            orgs={myOrgs}
-            activeOrg={activeOrgDto}
-            username={auth.username}
-            onSwitch={(org: OrganizationResponseDto) => {
-              switchOrg(org);
-              setActiveView("overview");
-            }}
-            onAddOrg={() => setActiveView("workspace_hub")}
-          />
+          {/* Rail 1: Organization Switcher Rail (hidden during fresh sign-up onboarding when user has 0 orgs) */}
+          {(myOrgs.length > 0 || (activeOrg && !justSignedUp)) && (
+            <OrgRail
+              orgs={myOrgs}
+              activeOrg={activeOrgDto}
+              username={auth.username}
+              onSwitch={(org: OrganizationResponseDto) => {
+                setJustSignedUp(false);
+                switchOrg(org);
+                setActiveView("overview");
+              }}
+              onAddOrg={() => setActiveView("workspace_hub")}
+            />
+          )}
 
-          {/* If user has no active organization, show In-Place Workspace Creation / Join */}
-          {!activeOrg ? (
+          {/* If user has no active organization or just signed up, show Join or Create Workspace */}
+          {!activeOrg || justSignedUp ? (
             <WorkspaceHubView
-              hasActiveOrg={false}
+              hasActiveOrg={Boolean(activeOrg && !justSignedUp)}
               allOrgs={myOrgs}
               username={auth.username}
               onLogout={handleLogout}
               onSelectOrg={(org) => {
+                setJustSignedUp(false);
                 switchOrg(org);
                 setActiveView("overview");
               }}
@@ -291,13 +347,16 @@ export default function App() {
                   slug,
                   starterChannels,
                 });
+                setJustSignedUp(false);
                 setActiveView("overview");
                 setToast(`Workspace "${name}" successfully created!`);
               }}
               onJoinWorkspace={async (code) => {
                 if (!auth?.token) return;
                 const res = await api.orgs.joinByCode(auth.token, code);
+                await refreshOrgs();
                 switchOrg(res);
+                setJustSignedUp(false);
                 setActiveView("overview");
                 setToast(`Successfully joined "${res.name}"!`);
               }}
@@ -824,7 +883,9 @@ export default function App() {
               sessionStorage.removeItem("pingme.pendingInvite");
             }}
             onAccepted={(newOrg) => {
+              refreshOrgs();
               switchOrg(newOrg);
+              setJustSignedUp(false);
               setOrgModal(null);
               setPreviewInviteToken(null);
               sessionStorage.removeItem("pingme.pendingInvite");
