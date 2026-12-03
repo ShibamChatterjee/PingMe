@@ -1,4 +1,12 @@
 // Typed API client for PingMe backend
+import axios, { AxiosError, type Method } from "axios";
+import { AppError, createApiError, notifyError } from "./errorHandler";
+
+declare module "axios" {
+  export interface AxiosRequestConfig {
+    silent?: boolean;
+  }
+}
 
 export const API_BASE = (import.meta as any).env?.VITE_API_URL || "http://localhost:5001/api";
 export const HUB_URL = (import.meta as any).env?.VITE_HUB_URL || "http://localhost:5001/hubs/chat";
@@ -282,35 +290,96 @@ export function getAuthHeaders(
   return headers;
 }
 
+export const apiClient = axios.create({
+  baseURL: API_BASE,
+  timeout: 30000,
+  headers: {
+    "ngrok-skip-browser-warning": "true",
+  },
+});
+
+apiClient.interceptors.request.use((config) => {
+  if (!(config.data instanceof FormData) && !config.headers.has("Content-Type")) {
+    config.headers.set("Content-Type", "application/json");
+  }
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError) => {
+    if (error instanceof AppError) {
+      return Promise.reject(error);
+    }
+
+    const silent = Boolean(error.config?.silent);
+    const path = error.config?.url || "";
+    const isAuthEndpoint = path.startsWith("/Auth/");
+
+    if (!error.response) {
+      const appErr =
+        error.code === "ECONNABORTED"
+          ? new AppError("The request took too long. Please try again.", {
+              status: 408,
+              technicalDetail: error.message,
+            })
+          : new AppError("Unable to connect. Please check your internet connection.", {
+              status: 0,
+              technicalDetail: error.message,
+            });
+      notifyError(appErr, undefined, { silent });
+      return Promise.reject(appErr);
+    }
+
+    const { status, statusText, data } = error.response;
+
+    if (status === 401 && !isAuthEndpoint) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("pingme:unauthorized"));
+      }
+      const appErr = new AppError("Your session has expired. Please sign in again.", {
+        status: 401,
+        technicalDetail: `HTTP 401 on ${path}`,
+        reported: true,
+      });
+      return Promise.reject(appErr);
+    }
+
+    const rawBody =
+      typeof data === "string"
+        ? data
+        : data !== undefined && data !== null
+          ? JSON.stringify(data)
+          : "";
+
+    const appErr = createApiError(status, rawBody, statusText);
+    notifyError(appErr, undefined, { silent });
+    return Promise.reject(appErr);
+  },
+);
+
+export interface ApiFetchOptions extends RequestInit {
+  silent?: boolean;
+}
+
 export async function apiFetch<T>(
   path: string,
-  opts: RequestInit = {},
+  opts: ApiFetchOptions = {},
   token?: string,
 ): Promise<T> {
-  const headers = getAuthHeaders(token, (opts.headers as Record<string, string>) || {});
-  const res = await fetch(`${API_BASE}${path}`, { ...opts, headers });
+  const { silent = false, method, headers: rawHeaders, body } = opts;
+  const headers = getAuthHeaders(token, (rawHeaders as Record<string, string>) || {});
 
-  if (res.status === 401) {
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("pingme:unauthorized"));
-    }
-    throw new Error("Session expired or unauthorized. Please log in again.");
-  }
+  const res = await apiClient.request<T>({
+    url: path,
+    method: (method || "GET") as Method,
+    headers,
+    data: body,
+    silent,
+  });
 
-  const text = await res.text();
-
-  if (!res.ok) {
-    let msg = `API ${res.status}: ${text || res.statusText}`;
-    try {
-      const parsed = JSON.parse(text);
-      if (parsed.message) msg = parsed.message;
-      else if (parsed.error) msg = parsed.error;
-    } catch {}
-    throw new Error(msg);
-  }
-  if (res.status === 204 || !text) return undefined as T;
-
-  return JSON.parse(text) as T;
+  if (res.status === 204) return undefined as T;
+  return res.data;
 }
 
 // ── API surface ───────────────────────────────────────────────────────────────
@@ -409,6 +478,7 @@ export const api = {
     return apiFetch<void>("/Users/keys", {
       method: "POST",
       body: JSON.stringify({ identityPublicKey }),
+      silent: true,
     }, token);
   },
 
@@ -421,13 +491,10 @@ export const api = {
   uploadAvatar: async (token: string, file: File) => {
     const formData = new FormData();
     formData.append("file", file);
-    const res = await fetch(`${API_BASE}/users/avatar`, {
-      method: "POST",
+    const res = await apiClient.post<{ avatarUrl: string }>("/users/avatar", formData, {
       headers: { Authorization: `Bearer ${token}` },
-      body: formData,
     });
-    if (!res.ok) throw new Error("Failed to upload avatar");
-    return (await res.json()) as { avatarUrl: string };
+    return res.data;
   },
 
   updateProfile: async (token: string, data: { avatarUrl?: string }) => {
@@ -457,11 +524,12 @@ export const api = {
     apiFetch<void>(`/User/contacts/${contactUserId}`, { method: "DELETE" }, token),
 
   getUnreadCounts: (token: string) =>
-    apiFetch<UnreadCount[]>("/notifications/unread", {}, token).catch(() => []),
+    apiFetch<UnreadCount[]>("/notifications/unread", { silent: true }, token).catch(() => []),
 
   markChatRead: (token: string, conversationId: string) =>
     apiFetch<void>(`/notifications/${conversationId}/read`, {
       method: "POST",
+      silent: true,
     }, token).catch(() => { }),
 
   uploadFile: async (token: string, file: File, orgId?: string) => {
@@ -471,16 +539,18 @@ export const api = {
     if (token) headers.Authorization = `Bearer ${token}`;
     if (orgId) headers["X-Org-Id"] = orgId;
 
-    const res = await fetch(`${API_BASE}/Messages/upload`, {
-      method: "POST",
-      headers,
-      body: formData,
-    });
-    if (!res.ok) throw new Error(`Upload failed: ${res.statusText}`);
-    const data = await res.json();
+    const res = await apiClient.post<{
+      fileUrl?: string;
+      url?: string;
+      fileName?: string;
+      fileType?: string;
+      fileSize?: number;
+    }>("/Messages/upload", formData, { headers });
+
+    const data = res.data;
     return {
-      url: data.fileUrl || data.url,
-      fileUrl: data.fileUrl || data.url,
+      url: data.fileUrl || data.url || "",
+      fileUrl: data.fileUrl || data.url || "",
       fileName: data.fileName || file.name,
       fileType: data.fileType || file.type,
       fileSize: data.fileSize || file.size,

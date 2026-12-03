@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { notifyError } from "../lib/errorHandler";
 import {
   Box,
   Typography,
@@ -58,7 +59,6 @@ export function ActivityView({ org, myRole, authToken }: Props) {
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
@@ -79,7 +79,6 @@ export function ActivityView({ org, myRole, authToken }: Props) {
 
       if (pageToFetch === 1) setLoading(true);
       else setLoadingMore(true);
-      setError(null);
 
       try {
         const typeNum = selectedType === "all" ? undefined : Number(selectedType);
@@ -106,7 +105,7 @@ export function ActivityView({ org, myRole, authToken }: Props) {
         const totalPages = Math.ceil((res.totalCount || 0) / PAGE_SIZE);
         setHasMore(pageToFetch < totalPages);
       } catch (err: any) {
-        setError(err?.message || "Failed to load audit history.");
+        notifyError(err, "Unable to load activity history right now.");
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -443,8 +442,6 @@ export function ActivityView({ org, myRole, authToken }: Props) {
               </Select>
             </FormControl>
           </Box>
-
-          {error && <Alert severity="error" sx={{ borderRadius: "10px", flexShrink: 0 }}>{error}</Alert>}
 
           {/* Scrollable Timeline Stream Container (Only this section scrolls) */}
           <Box

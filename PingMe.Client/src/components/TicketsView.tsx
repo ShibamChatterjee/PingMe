@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import {
   Box, Typography, Button, Chip, Avatar, TextField,
   InputAdornment, IconButton, Tooltip, Skeleton, Pagination,
-  Menu, MenuItem, Alert,
+  Menu, MenuItem,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import SearchIcon from "@mui/icons-material/Search";
@@ -260,7 +260,7 @@ interface Props {
 
 export function TicketsView({
   orgId, token, members, myUserId, myRole,
-  tickets, totalPages, currentPage, loading, error, activeTicket, loadingTicket,
+  tickets, totalPages, currentPage, loading, error: _error, activeTicket, loadingTicket,
   onLoadTickets, onGetTicketDetail, onCreateTicket, onUpdateTicket, onDeleteTicket, onAddComment, onAddAttachment,
   initialTicketId,
 }: Props) {
@@ -595,13 +595,6 @@ export function TicketsView({
           />
         </Box>
       </Box>
-
-      {/* Error state */}
-      {error && (
-        <Alert severity="error" sx={{ mx: 3, mt: 2, borderRadius: "8px" }}>
-          {error}
-        </Alert>
-      )}
 
       {/* Tickets List View */}
       <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: "auto" }}>

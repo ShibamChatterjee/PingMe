@@ -12,6 +12,7 @@ import {
   type CreateGroupPayload,
   roleToNumeric,
 } from "./api";
+import { notifyError } from "./errorHandler";
 
 const ACTIVE_ORG_KEY = "pingme.activeOrg";
 
@@ -40,7 +41,8 @@ export function useOrgs(token: string | null) {
         return found ?? list[0] ?? null;
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load organizations");
+      const cleanMsg = notifyError(e, "Unable to load workspaces right now.");
+      setError(cleanMsg);
     }
   }, [token]);
 

@@ -32,7 +32,8 @@ import { TicketsView } from "./components/TicketsView";
 import { CallView } from "./components/CallView";
 import { InviteModal } from "./components/InviteModal";
 import { InvitationAcceptModal } from "./components/InvitationAcceptModal";
-import { Toast } from "./components/Toast";
+import { NotificationCenter } from "./components/Toast";
+import { installGlobalErrorHandlers, notifyToast } from "./lib/errorHandler";
 import { clearKeyCache } from "./lib/keyBundleCache";
 import { useTickets } from "./lib/useTickets";
 import { useCall, type CallEndRecord } from "./lib/useCall";
@@ -44,7 +45,9 @@ type OrgModal = "create" | "join" | "settings" | "invite" | "invite_accept" | nu
 export default function App() {
   const [auth, setAuth] = useState<AuthResult | null>(() => loadStoredAuth());
   const [myPrivateKey, setMyPrivateKey] = useState<string | null>(() => loadStoredPrivateKey());
-  const [toast, setToast] = useState<string | null>(null);
+  const setToast = useCallback((msg: string | null) => {
+    if (msg) notifyToast(msg, "info");
+  }, []);
   const [orgModal, setOrgModal] = useState<OrgModal>(null);
   const [activeView, setActiveView] = useState<NavView>(() => typeof window !== "undefined" && window.innerWidth < 900 ? "channels" : "overview");
   const [globalSearch, setGlobalSearch] = useState("");
@@ -196,6 +199,11 @@ export default function App() {
     setToast("Logged out successfully.");
   };
 
+  // Install centralized uncaught error & promise rejection listeners once
+  useEffect(() => {
+    installGlobalErrorHandlers();
+  }, []);
+
   // Auto-redirect to Sign In / Sign Up when JWT token expires
   useEffect(() => {
     const handleUnauthorized = () => {
@@ -206,7 +214,7 @@ export default function App() {
       setMyPrivateKey(null);
       setJustSignedUp(false);
       setAuthMode("login");
-      setToast("Session expired. Please sign in again.");
+      notifyToast("Your session has expired. Please sign in again.", "warning", "Session");
     };
 
     window.addEventListener("pingme:unauthorized", handleUnauthorized);
@@ -264,7 +272,7 @@ export default function App() {
             onBackToLanding={() => setAuthMode("landing")}
           />
         )}
-        {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
+        <NotificationCenter />
       </ThemeProvider>
     );
   }
@@ -292,6 +300,7 @@ export default function App() {
             Loading your workspace…
           </Typography>
         </Box>
+        <NotificationCenter />
       </ThemeProvider>
     );
   }
@@ -910,8 +919,8 @@ export default function App() {
           />
         )}
 
-        {/* Toast Notifications */}
-        {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
+        {/* Centralized Toast & Error Badge Center */}
+        <NotificationCenter />
       </Box>
     </ThemeProvider>
   );

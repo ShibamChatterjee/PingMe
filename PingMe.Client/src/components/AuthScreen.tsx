@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { AuthResult } from "../lib/api";
 import { initSodium, deriveIdentityKeyPair } from "../lib/crypto";
+import { notifyError, notifyToast, sanitizeErrorMessage } from "../lib/errorHandler";
 import {
   Box,
   Typography,
@@ -178,7 +179,7 @@ export function AuthScreen({
       setResendCooldown(60);
       setOtpTimeRemaining(600);
     } catch (err: any) {
-      setForgotErr(err?.message || "Failed to send verification code. Please try again.");
+      setForgotErr(sanitizeErrorMessage(err, "Unable to send verification code. Please try again."));
     } finally {
       setForgotLoading(false);
     }
@@ -197,7 +198,7 @@ export function AuthScreen({
       setResendCooldown(60);
       setOtpTimeRemaining(600);
     } catch (err: any) {
-      setForgotErr(err?.message || "Failed to resend verification code.");
+      setForgotErr(sanitizeErrorMessage(err, "Unable to resend verification code right now."));
     } finally {
       setForgotLoading(false);
     }
@@ -219,7 +220,7 @@ export function AuthScreen({
       setForgotStep(3);
       setForgotSuccess("");
     } catch (err: any) {
-      setForgotErr(err?.message || "Invalid or expired verification code.");
+      setForgotErr(sanitizeErrorMessage(err, "Invalid or expired verification code."));
     } finally {
       setForgotLoading(false);
     }
@@ -238,7 +239,7 @@ export function AuthScreen({
       await api.resetPassword(forgotResetToken, forgotNewPassword, forgotConfirmPassword);
       setForgotStep(4);
     } catch (err: any) {
-      setForgotErr(err?.message || "Failed to reset password. Please try again.");
+      setForgotErr(sanitizeErrorMessage(err, "Unable to reset password. Please try again."));
     } finally {
       setForgotLoading(false);
     }
@@ -308,9 +309,7 @@ export function AuthScreen({
       const auth = await api.googleLogin(response.credential);
       onAuth(auth, null, auth.email || "", auth.isNewUser);
     } catch (e: unknown) {
-      console.error("Google login failed:", e);
-      const msg = e instanceof Error ? e.message : String(e);
-      setErr(`Google sign-in failed: ${msg}`);
+      notifyError(e, "Google sign-in could not be completed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -367,8 +366,8 @@ export function AuthScreen({
         let auth: AuthResult;
         try {
           auth = await api.login(cleanEmail, form.password);
-        } catch {
-          setErr("Invalid email or password. Please check your credentials.");
+        } catch (loginErr) {
+          notifyError(loginErr, "Invalid email or password. Please check your credentials.");
           setLoading(false);
           return;
         }
@@ -390,12 +389,11 @@ export function AuthScreen({
         onAuth(auth, privateKey, cleanEmail, false);
       }
     } catch (e: unknown) {
-      console.error("Auth submit error:", e);
-      const msg = e instanceof Error ? e.message : String(e);
-      setErr(
+      notifyError(
+        e,
         tab === "register"
-          ? "Registration failed — that email may already be in use."
-          : `Login failed: ${msg}`
+          ? "Unable to create your account. That email may already be in use."
+          : "Unable to sign in right now. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -869,7 +867,7 @@ export function AuthScreen({
                 if (google?.accounts?.id) {
                   google.accounts.id.prompt();
                 } else {
-                  setErr("Google Single Sign-On is loading. Please try again.");
+                  notifyToast("Google Sign-In is still loading. Please try again in a moment.", "warning");
                 }
               }}
               sx={{

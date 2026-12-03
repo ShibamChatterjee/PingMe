@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
+import axios from "axios";
 import {
   Box,
   Typography,
@@ -227,19 +228,17 @@ export function EmojiPicker({ onSelectEmoji, onSelectGif, onClose }: EmojiPicker
       setLoadingGifs(true);
       try {
         const endpoint = `https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(query)}&key=${tenorKey}&limit=16&media_filter=gif,tinygif`;
-        const res = await fetch(endpoint);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.results && Array.isArray(data.results)) {
-            const mapped: GifItem[] = data.results.map((r: any) => ({
-              id: r.id,
-              title: r.content_description || "GIF",
-              category: query,
-              url: r.media_formats?.gif?.url || r.media_formats?.tinygif?.url,
-              previewUrl: r.media_formats?.tinygif?.url || r.media_formats?.gif?.url,
-            })).filter((g: GifItem) => !!g.url);
-            setLiveGifs(mapped);
-          }
+        const res = await axios.get(endpoint);
+        const data = res.data;
+        if (data?.results && Array.isArray(data.results)) {
+          const mapped: GifItem[] = data.results.map((r: any) => ({
+            id: r.id,
+            title: r.content_description || "GIF",
+            category: query,
+            url: r.media_formats?.gif?.url || r.media_formats?.tinygif?.url,
+            previewUrl: r.media_formats?.tinygif?.url || r.media_formats?.gif?.url,
+          })).filter((g: GifItem) => !!g.url);
+          setLiveGifs(mapped);
         }
       } catch {
         // Graceful fallback to curated GIFs

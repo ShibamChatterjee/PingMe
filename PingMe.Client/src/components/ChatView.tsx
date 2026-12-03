@@ -8,12 +8,12 @@ import { ChatHeader } from "./ChatHeader";
 import { ExcalidrawView } from "./ExcalidrawView";
 import { EmojiPicker, QUICK_REACTIONS } from "./EmojiPicker";
 import { FormattedMessage } from "./FormattedMessage";
+import { notifyError, notifyToast } from "../lib/errorHandler";
 import {
   Box,
   Typography,
   TextField,
   IconButton,
-  Alert,
   CircularProgress,
   Menu,
   MenuItem,
@@ -133,7 +133,6 @@ export function ChatView({
 }: Props) {
   const [input, setInput] = useState("");
   const [pendingFile, setPendingFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [caption, setCaption] = useState("");
   const [attachMenuAnchor, setAttachMenuAnchor] = useState<HTMLElement | null>(null);
@@ -340,10 +339,9 @@ export function ChatView({
     const f = e.target.files?.[0];
     if (!f) return;
     if (f.size > MAX_SIZE_MB * 1024 * 1024) {
-      setFileError(`File exceeds maximum size of ${MAX_SIZE_MB}MB`);
+      notifyToast(`File exceeds maximum size of ${MAX_SIZE_MB}MB.`, "warning");
       return;
     }
-    setFileError(null);
     setPendingFile(f);
     e.target.value = "";
   };
@@ -355,8 +353,8 @@ export function ChatView({
       await onSendFile(pendingFile, caption.trim());
       setPendingFile(null);
       setCaption("");
-    } catch {
-      setFileError("Upload failed. Please try again.");
+    } catch (err) {
+      notifyError(err, "Unable to upload file. Please try again.");
     } finally {
       setUploading(false);
     }
@@ -365,7 +363,6 @@ export function ChatView({
   const cancelFile = () => {
     setPendingFile(null);
     setCaption("");
-    setFileError(null);
   };
 
   // Group messages by date
@@ -590,12 +587,6 @@ export function ChatView({
             </IconButton>
           </Box>
         </Box>
-      )}
-
-      {fileError && (
-        <Alert severity="error" sx={{ mx: { xs: 1.5, sm: 3 }, mb: 1 }}>
-          {fileError}
-        </Alert>
       )}
 
       {/* Input container with Slack-style formatting toolbar */}

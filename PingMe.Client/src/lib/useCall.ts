@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatHub } from "./hub";
 import { api } from "./api";
+import { notifyError } from "./errorHandler";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -289,7 +290,7 @@ export function useCall(
       await pc.setLocalDescription(offer);
       await hubRef.current.invokeCall("InitiateCall", calleeUserId, chatId, type, JSON.stringify(offer));
     } catch (err) {
-      console.error("Failed to start call:", err);
+      notifyError(err, "Unable to start call. Please check your microphone and camera permissions.");
       cleanupCall(false);
     }
   }, [myUserId, getMember, createPeerConnection, getUserMedia, cleanupCall, updateState]);
@@ -321,7 +322,7 @@ export function useCall(
         remote: { userId: callerId, username: member?.username ?? "User", avatarUrl: member?.avatarUrl },
       });
     } catch (err) {
-      console.error("Failed to accept call:", err);
+      notifyError(err, "Unable to connect call. Please check your microphone and camera permissions.");
       cleanupCall(false);
     }
   }, [callState.incomingCall, createPeerConnection, getUserMedia, drainPendingCandidates, getMember, updateState, cleanupCall]);
@@ -366,7 +367,9 @@ export function useCall(
       }
       screenTrack.onended = () => stopScreenShare();
       updateState({ isScreenSharing: true });
-    } catch (err) { console.error("Screen share failed:", err); }
+    } catch (err) {
+      notifyError(err, "Unable to start screen sharing.");
+    }
   }, [updateState]);
 
   const stopScreenShare = useCallback(async () => {

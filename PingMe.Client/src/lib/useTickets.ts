@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { ticketApi, type Ticket, type TicketDetail, type TicketAttachment } from "./api";
 import type { ChatHub } from "./hub";
+import { notifyError } from "./errorHandler";
 
 interface UseTicketsOptions {
   token: string | null;
@@ -33,7 +34,8 @@ export function useTickets({ token, orgId, hub }: UseTicketsOptions) {
       setTotalPages(result.totalPages);
       setCurrentPage(result.page);
     } catch (e: any) {
-      setError(e.message || "Failed to load tickets");
+      const cleanMsg = notifyError(e, "Unable to load tickets right now.");
+      setError(cleanMsg);
     } finally {
       setLoading(false);
     }
@@ -46,7 +48,8 @@ export function useTickets({ token, orgId, hub }: UseTicketsOptions) {
       const detail = await ticketApi.getById(token, orgId, ticketId);
       setActiveTicket(detail);
     } catch (e: any) {
-      setError(e.message || "Failed to load ticket");
+      const cleanMsg = notifyError(e, "Unable to load ticket details right now.");
+      setError(cleanMsg);
     } finally {
       setLoadingTicket(false);
     }
@@ -60,7 +63,8 @@ export function useTickets({ token, orgId, hub }: UseTicketsOptions) {
       setActiveTicket(detail);
       return detail;
     } catch (e: any) {
-      setError(e.message || "Ticket not found");
+      const cleanMsg = notifyError(e, "The requested ticket could not be found.");
+      setError(cleanMsg);
       return null;
     } finally {
       setLoadingTicket(false);
