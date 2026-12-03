@@ -8,6 +8,7 @@ import { ChatHeader } from "./ChatHeader";
 import { ExcalidrawView } from "./ExcalidrawView";
 import { EmojiPicker, QUICK_REACTIONS } from "./EmojiPicker";
 import { FormattedMessage } from "./FormattedMessage";
+import { isPdfFile, openPdfViewer } from "./PdfPreviewModal";
 import { notifyError, notifyToast } from "../lib/errorHandler";
 import {
   Box,
@@ -1607,7 +1608,13 @@ function FileAttachment({ msg }: { msg: ChatMessage }) {
 
   return (
     <Box
-      onClick={() => window.open(url, "_blank")}
+      onClick={() => {
+        if (isPdfFile(msg.fileType, name, url)) {
+          openPdfViewer(url, name);
+        } else {
+          window.open(url, "_blank", "noopener,noreferrer");
+        }
+      }}
       sx={{
         display: "inline-flex",
         alignItems: "center",

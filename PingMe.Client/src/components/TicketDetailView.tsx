@@ -23,6 +23,7 @@ import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import ChangeCircleOutlinedIcon from "@mui/icons-material/ChangeCircleOutlined";
 import CancelOutlinedIcon from "@mui/icons-material/CancelOutlined";
+import { isPdfFile, openPdfViewer } from "./PdfPreviewModal";
 import {
   type TicketDetail, type TicketAttachment, type UpdateTicketPayload,
   TicketStatus, TicketPriority, TicketCategory, api,
@@ -183,10 +184,16 @@ function AttachmentCard({
         </Typography>
       </Box>
 
-      <Tooltip title="Download file">
+      <Tooltip title={isPdfFile(att.fileType, att.fileName, att.fileUrl) ? "View PDF" : "Download file"}>
         <IconButton
           size="small"
-          onClick={() => window.open(att.fileUrl, "_blank")}
+          onClick={() => {
+            if (isPdfFile(att.fileType, att.fileName, att.fileUrl)) {
+              openPdfViewer(att.fileUrl, att.fileName);
+            } else {
+              window.open(att.fileUrl, "_blank", "noopener,noreferrer");
+            }
+          }}
           sx={{ color: "text.secondary", "&:hover": { color: "primary.main" } }}
         >
           <DownloadOutlinedIcon sx={{ fontSize: 18 }} />

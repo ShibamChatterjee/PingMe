@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -15,6 +16,43 @@ public class ChatHub : Hub
     private readonly IGroupService _groupService;
     private readonly INotificationService _notificationService;
     private readonly IOrganizationMemberRepository _orgMemberRepo;
+
+    private sealed record ActiveCallSession(
+        string OwnerConnectionId,
+        string OtherUserId,
+        string ChatId,
+        string CallType,
+        string Status,
+        long? StartedAtMs);
+
+    private static readonly ConcurrentDictionary<string, ActiveCallSession> _activeUserCalls = new();
+    private static readonly ConcurrentDictionary<string, HashSet<string>> _userConnections = new();
+    private static readonly object _connLock = new();
+
+    private static string UserSessionGroup(string userId) => $"user-session:{userId}";
+
+    private static bool AddConnection(string userId, string connectionId)
+    {
+        lock (_connLock)
+        {
+            var set = _userConnections.GetOrAdd(userId, _ => new HashSet<string>());
+            var wasEmpty = set.Count == 0;
+            set.Add(connectionId);
+            return wasEmpty;
+        }
+    }
+
+    private static bool RemoveConnection(string userId, string connectionId)
+    {
+        lock (_connLock)
+        {
+            if (!_userConnections.TryGetValue(userId, out var set)) return true;
+            set.Remove(connectionId);
+            if (set.Count > 0) return false;
+            _userConnections.TryRemove(userId, out _);
+            return true;
+        }
+    }
 
     public ChatHub(
         IMessageService messageService,
@@ -36,12 +74,28 @@ public class ChatHub : Hub
     {
         var userId = Context.UserIdentifier!;
 
+        AddConnection(userId, Context.ConnectionId);
+        await Groups.AddToGroupAsync(Context.ConnectionId, UserSessionGroup(userId));
         await _presenceService.SetOnlineAsync(userId, Context.ConnectionId);
 
         var onlineUsers = await _presenceService.GetOnlineUsersAsync();
         await Clients.Caller.SendAsync("OnlineUsers", onlineUsers);
 
         await Clients.Others.SendAsync("UserOnline", userId);
+
+        // If this account already has an active call in another window/device, sync it immediately
+        if (_activeUserCalls.TryGetValue(userId, out var activeCall) &&
+            activeCall.OwnerConnectionId != Context.ConnectionId)
+        {
+            await Clients.Caller.SendAsync("CallSyncState", new
+            {
+                Status = activeCall.Status,
+                RemoteUserId = activeCall.OtherUserId,
+                ChatId = activeCall.ChatId,
+                CallType = activeCall.CallType,
+                StartedAtMs = activeCall.StartedAtMs,
+            });
+        }
 
         await base.OnConnectedAsync();
     }
@@ -50,8 +104,34 @@ public class ChatHub : Hub
     {
         var userId = Context.UserIdentifier!;
 
-        await _presenceService.SetOfflineAsync(userId);
-        await Clients.Others.SendAsync("UserOffline", userId);
+        var isLastConnection = RemoveConnection(userId, Context.ConnectionId);
+        if (isLastConnection)
+        {
+            await _presenceService.SetOfflineAsync(userId);
+            await Clients.Others.SendAsync("UserOffline", userId);
+        }
+
+        // If the disconnecting tab owned an active call, end it cleanly for both peers and other tabs
+        if (_activeUserCalls.TryGetValue(userId, out var activeCall) &&
+            activeCall.OwnerConnectionId == Context.ConnectionId)
+        {
+            _activeUserCalls.TryRemove(userId, out _);
+            if (_activeUserCalls.TryGetValue(activeCall.OtherUserId, out var peerCall) &&
+                peerCall.OtherUserId == userId &&
+                peerCall.ChatId == activeCall.ChatId)
+            {
+                _activeUserCalls.TryRemove(activeCall.OtherUserId, out _);
+            }
+
+            await Clients.GroupExcept(UserSessionGroup(userId), Context.ConnectionId)
+                .SendAsync("CallSyncState", new { Status = "idle", ChatId = activeCall.ChatId });
+
+            await Clients.User(activeCall.OtherUserId).SendAsync("CallEnded", new
+            {
+                EnderId = userId,
+                ChatId = activeCall.ChatId,
+            });
+        }
 
         await base.OnDisconnectedAsync(ex);
     }
@@ -300,6 +380,9 @@ public class ChatHub : Hub
     {
         var callerId = Context.UserIdentifier!;
 
+        _activeUserCalls[callerId] = new ActiveCallSession(
+            Context.ConnectionId, calleeUserId, chatId, callType, "calling", null);
+
         await Clients.User(calleeUserId).SendAsync("IncomingCall", new
         {
             CallerId = callerId,
@@ -307,6 +390,16 @@ public class ChatHub : Hub
             CallType = callType,
             SdpOffer = sdpOffer,
         });
+
+        await Clients.GroupExcept(UserSessionGroup(callerId), Context.ConnectionId)
+            .SendAsync("CallSyncState", new
+            {
+                Status = "calling",
+                RemoteUserId = calleeUserId,
+                ChatId = chatId,
+                CallType = callType,
+                StartedAtMs = (long?)null,
+            });
     }
 
     /// <summary>
@@ -315,13 +408,41 @@ public class ChatHub : Hub
     public async Task AnswerCall(string callerUserId, string chatId, string sdpAnswer)
     {
         var calleeId = Context.UserIdentifier!;
+        var startedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        var callType = _activeUserCalls.TryGetValue(callerUserId, out var callerSession)
+            ? callerSession.CallType
+            : "audio";
+
+        if (callerSession != null && callerSession.ChatId == chatId)
+        {
+            _activeUserCalls[callerUserId] = callerSession with
+            {
+                Status = "in-call",
+                StartedAtMs = startedAtMs,
+            };
+        }
+
+        _activeUserCalls[calleeId] = new ActiveCallSession(
+            Context.ConnectionId, callerUserId, chatId, callType, "in-call", startedAtMs);
 
         await Clients.User(callerUserId).SendAsync("CallAnswered", new
         {
             CalleeId = calleeId,
             ChatId = chatId,
             SdpAnswer = sdpAnswer,
+            StartedAtMs = startedAtMs,
         });
+
+        await Clients.GroupExcept(UserSessionGroup(calleeId), Context.ConnectionId)
+            .SendAsync("CallSyncState", new
+            {
+                Status = "in-call",
+                RemoteUserId = callerUserId,
+                ChatId = chatId,
+                CallType = callType,
+                StartedAtMs = startedAtMs,
+            });
     }
 
     /// <summary>
@@ -346,25 +467,41 @@ public class ChatHub : Hub
     {
         var calleeId = Context.UserIdentifier!;
 
+        ClearCallIfMatches(callerUserId, chatId);
+        ClearCallIfMatches(calleeId, chatId);
+
         await Clients.User(callerUserId).SendAsync("CallDeclined", new
         {
             CalleeId = calleeId,
             ChatId = chatId,
         });
+
+        await Clients.GroupExcept(UserSessionGroup(calleeId), Context.ConnectionId)
+            .SendAsync("CallSyncState", new { Status = "idle", ChatId = chatId });
     }
 
     /// <summary>
-    /// Notifies the other participant that this user ended the call.
+    /// Notifies the other participant (and other sessions of this account) that this user ended the call.
     /// </summary>
     public async Task EndCall(string otherUserId, string chatId)
     {
         var enderId = Context.UserIdentifier!;
+
+        ClearCallIfMatches(enderId, chatId);
+        ClearCallIfMatches(otherUserId, chatId);
 
         await Clients.User(otherUserId).SendAsync("CallEnded", new
         {
             EnderId = enderId,
             ChatId = chatId,
         });
+
+        await Clients.GroupExcept(UserSessionGroup(enderId), Context.ConnectionId)
+            .SendAsync("CallEnded", new
+            {
+                EnderId = enderId,
+                ChatId = chatId,
+            });
     }
 
     /// <summary>
@@ -374,11 +511,21 @@ public class ChatHub : Hub
     {
         var calleeId = Context.UserIdentifier!;
 
+        ClearCallIfMatches(callerUserId, chatId);
+
         await Clients.User(callerUserId).SendAsync("CallBusy", new
         {
             CalleeId = calleeId,
             ChatId = chatId,
         });
+    }
+
+    private static void ClearCallIfMatches(string userId, string chatId)
+    {
+        if (_activeUserCalls.TryGetValue(userId, out var session) && session.ChatId == chatId)
+        {
+            _activeUserCalls.TryRemove(userId, out _);
+        }
     }
 
     /// <summary>Produces an org-scoped SignalR group name: "{orgId}:{chatId}"</summary>

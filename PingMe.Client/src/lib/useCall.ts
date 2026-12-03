@@ -32,6 +32,9 @@ export interface CallState {
   isMicOn: boolean;
   isCameraOn: boolean;
   isScreenSharing: boolean;
+  /** True when the active call belongs to another browser tab/device of the same account. */
+  isRemoteSession: boolean;
+  startedAtMs: number | null;
 }
 
 export interface CallEndRecord {
@@ -93,6 +96,8 @@ export function useCall(
     isMicOn: true,
     isCameraOn: true,
     isScreenSharing: false,
+    isRemoteSession: false,
+    startedAtMs: null,
   });
 
   // Expose streams as React state so CallView can attach them with useEffect
@@ -113,9 +118,11 @@ export function useCall(
   const callStateRef = useRef(callState);
   callStateRef.current = callState;
 
-  // Keep hub in a ref too so closures inside createPeerConnection always see current hub
+  // Keep hub and getMember in refs so closures/listeners always see current values
   const hubRef = useRef<ChatHub | null>(null);
   hubRef.current = hub;
+  const getMemberRef = useRef(getMember);
+  getMemberRef.current = getMember;
 
   const updateState = useCallback((patch: Partial<CallState>) => {
     setCallState(prev => ({ ...prev, ...patch }));
@@ -259,6 +266,7 @@ export function useCall(
     setCallState({
       status: "idle", callType: null, chatId: null, remote: null,
       incomingCall: null, isMicOn: true, isCameraOn: true, isScreenSharing: false,
+      isRemoteSession: false, startedAtMs: null,
     });
   }, [finalizeCall]);
 
@@ -279,6 +287,8 @@ export function useCall(
       status: "calling", callType: type, chatId,
       remote: { userId: calleeUserId, username: member?.username ?? "User", avatarUrl: member?.avatarUrl },
       incomingCall: null,
+      isRemoteSession: false,
+      startedAtMs: null,
     });
     try {
       // Fetch fresh TURN credentials from backend before creating peer connection
@@ -320,6 +330,8 @@ export function useCall(
       updateState({
         status: "in-call", incomingCall: null,
         remote: { userId: callerId, username: member?.username ?? "User", avatarUrl: member?.avatarUrl },
+        isRemoteSession: false,
+        startedAtMs: callStartTimeRef.current,
       });
     } catch (err) {
       notifyError(err, "Unable to connect call. Please check your microphone and camera permissions.");
@@ -385,6 +397,28 @@ export function useCall(
     updateState({ isScreenSharing: false });
   }, [updateState]);
 
+  // Resolve remote participant name/avatar if org members finish loading after CallSyncState arrives
+  useEffect(() => {
+    const remote = callState.remote;
+    if (!remote) return;
+    const member = getMember(remote.userId);
+    if (!member) return;
+    if (remote.username !== member.username || remote.avatarUrl !== member.avatarUrl) {
+      setCallState((prev) =>
+        prev.remote && prev.remote.userId === remote.userId
+          ? {
+              ...prev,
+              remote: {
+                ...prev.remote,
+                username: member.username,
+                avatarUrl: member.avatarUrl,
+              },
+            }
+          : prev,
+      );
+    }
+  }, [getMember, callState.remote]);
+
   // ── SignalR event handlers ─────────────────────────────────────────────────
 
   useEffect(() => {
@@ -393,13 +427,16 @@ export function useCall(
     const offIncoming = hub.onCall("IncomingCall", (raw) => {
       const payload = parsePayload<{ callerId: string; chatId: string; callType: CallType; sdpOffer: string }>(raw);
       if (callStateRef.current.status !== "idle") {
-        hubRef.current?.invokeCall("BusyCall", payload.callerId, payload.chatId);
+        if (!callStateRef.current.isRemoteSession) {
+          hubRef.current?.invokeCall("BusyCall", payload.callerId, payload.chatId);
+        }
         return;
       }
       pendingCandidatesRef.current = [];
-      const member = getMember(payload.callerId);
+      const member = getMemberRef.current(payload.callerId);
       setCallState(prev => ({
         ...prev, status: "ringing", callType: payload.callType, chatId: payload.chatId,
+        isRemoteSession: false, startedAtMs: null,
         incomingCall: {
           callerId: payload.callerId, callerUsername: member?.username ?? "Someone",
           callerAvatarUrl: member?.avatarUrl, chatId: payload.chatId,
@@ -409,19 +446,28 @@ export function useCall(
     });
 
     const offAnswered = hub.onCall("CallAnswered", async (raw) => {
-      const payload = parsePayload<{ calleeId: string; chatId: string; sdpAnswer: string }>(raw);
+      const payload = parsePayload<{ calleeId: string; chatId: string; sdpAnswer: string; startedAtMs?: number }>(raw);
+      if (callStateRef.current.isRemoteSession) {
+        updateState({
+          status: "in-call",
+          startedAtMs: payload.startedAtMs ?? Date.now(),
+        });
+        return;
+      }
       const pc = pcRef.current;
       if (!pc) return;
       try {
         console.log("[WebRTC] Callee answered, setting remote description");
         await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(payload.sdpAnswer)));
         await drainPendingCandidates(pc);
-        callStartTimeRef.current = Date.now();
-        updateState({ status: "in-call" });
+        const now = Date.now();
+        callStartTimeRef.current = now;
+        updateState({ status: "in-call", startedAtMs: payload.startedAtMs ?? now });
       } catch (err) { console.error("Failed to set remote description:", err); }
     });
 
     const offIce = hub.onCall("IceCandidate", async (raw) => {
+      if (callStateRef.current.isRemoteSession) return;
       const payload = parsePayload<{ senderId: string; chatId: string; candidate: string }>(raw);
       try {
         const candidateData: RTCIceCandidateInit = JSON.parse(payload.candidate);
@@ -439,6 +485,52 @@ export function useCall(
       }
     });
 
+    const offSyncState = hub.onCall("CallSyncState", (raw) => {
+      const payload = parsePayload<{
+        status: "calling" | "in-call" | "idle";
+        remoteUserId?: string | null;
+        chatId?: string | null;
+        callType?: CallType | null;
+        startedAtMs?: number | null;
+      }>(raw);
+
+      if (payload.status === "idle") {
+        if (!pcRef.current) {
+          cleanupCall(false);
+        }
+        return;
+      }
+
+      if (pcRef.current) return;
+
+      const remoteId = payload.remoteUserId ?? "";
+      const member = remoteId ? getMemberRef.current(remoteId) : undefined;
+      remoteUserIdRef.current = remoteId || null;
+      chatIdRef.current = payload.chatId ?? null;
+      currentChatIdRef.current = payload.chatId ?? null;
+      isCallerRef.current = false;
+      pendingCandidatesRef.current = [];
+
+      setCallState({
+        status: payload.status,
+        callType: payload.callType ?? "audio",
+        chatId: payload.chatId ?? null,
+        remote: remoteId
+          ? {
+              userId: remoteId,
+              username: member?.username ?? "User",
+              avatarUrl: member?.avatarUrl,
+            }
+          : null,
+        incomingCall: null,
+        isMicOn: true,
+        isCameraOn: true,
+        isScreenSharing: false,
+        isRemoteSession: true,
+        startedAtMs: payload.startedAtMs ?? null,
+      });
+    });
+
     const offDeclined = hub.onCall("CallDeclined", () => {
       finalizeCall("declined");
       cleanupCall(false);
@@ -451,8 +543,8 @@ export function useCall(
       cleanupCall(false);
     });
 
-    return () => { offIncoming(); offAnswered(); offIce(); offDeclined(); offEnded(); offBusy(); };
-  }, [hub, getMember, updateState, cleanupCall, drainPendingCandidates, finalizeCall]);
+    return () => { offIncoming(); offAnswered(); offIce(); offSyncState(); offDeclined(); offEnded(); offBusy(); };
+  }, [hub, updateState, cleanupCall, drainPendingCandidates, finalizeCall]);
 
   useEffect(() => {
     return () => {

@@ -26,9 +26,6 @@ public class CloudinaryFileUploadService : IFileUploadService
 
         if (contentType.StartsWith("image/"))
         {
-            // Cloudinary treats PDFs as "image" resource type too — enables
-            // page-thumbnail generation, which "raw" doesn't support.
-            var isPdf = contentType == "application/pdf";
             result = await _cloudinary.UploadAsync(new ImageUploadParams
             {
                 File = new FileDescription(fileName, fileStream),
@@ -43,16 +40,10 @@ public class CloudinaryFileUploadService : IFileUploadService
                 Folder = "pingme/messages"
             });
         }
-        else if (contentType == "application/pdf")
-        {
-            result = await _cloudinary.UploadAsync(new ImageUploadParams
-            {
-                File = new FileDescription(fileName, fileStream),
-                Folder = "pingme/messages"
-            });
-        }
         else
         {
+            // Upload PDFs and other documents as "raw" so Cloudinary delivers them
+            // without image-delivery PDF restrictions (401 on free/untrusted accounts).
             result = await _cloudinary.UploadAsync(new RawUploadParams
             {
                 File = new FileDescription(fileName, fileStream),

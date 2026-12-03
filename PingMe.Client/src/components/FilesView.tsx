@@ -24,6 +24,7 @@ import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import BrushIcon from "@mui/icons-material/Brush";
 import TagIcon from "@mui/icons-material/Tag";
+import { openPdfViewer } from "./PdfPreviewModal";
 
 import {
   api,
@@ -557,12 +558,16 @@ export function FilesView({
 
                 {/* Action Buttons */}
                 <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, pt: 1, borderTop: "1px solid", borderColor: "divider" }}>
-                  <Tooltip title="Open in new tab">
+                  <Tooltip title={isPdf ? "View PDF" : "Open in new tab"}>
                     <IconButton
-                      component="a"
-                      href={file.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      component={isPdf ? "button" : "a"}
+                      {...(isPdf
+                        ? { onClick: () => openPdfViewer(file.fileUrl, file.fileName) }
+                        : {
+                            href: file.fileUrl,
+                            target: "_blank",
+                            rel: "noopener noreferrer",
+                          })}
                       size="small"
                       sx={{ border: "1px solid", borderColor: "divider", borderRadius: "8px" }}
                     >

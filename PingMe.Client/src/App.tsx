@@ -33,6 +33,7 @@ import { CallView } from "./components/CallView";
 import { InviteModal } from "./components/InviteModal";
 import { InvitationAcceptModal } from "./components/InvitationAcceptModal";
 import { NotificationCenter } from "./components/Toast";
+import { PdfPreviewHost } from "./components/PdfPreviewModal";
 import { installGlobalErrorHandlers, notifyToast } from "./lib/errorHandler";
 import { clearKeyCache } from "./lib/keyBundleCache";
 import { useTickets } from "./lib/useTickets";
@@ -921,6 +922,7 @@ export default function App() {
 
         {/* Centralized Toast & Error Badge Center */}
         <NotificationCenter />
+        <PdfPreviewHost />
       </Box>
     </ThemeProvider>
   );

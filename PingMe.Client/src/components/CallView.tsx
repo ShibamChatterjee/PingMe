@@ -89,13 +89,19 @@ export function CallView({
 
   useEffect(() => {
     if (callState.status === "in-call") {
-      setDurationSec(0);
-      const timer = setInterval(() => setDurationSec((s) => s + 1), 1000);
+      const computeElapsed = () =>
+        callState.startedAtMs
+          ? Math.max(0, Math.floor((Date.now() - callState.startedAtMs) / 1000))
+          : 0;
+      setDurationSec(computeElapsed());
+      const timer = setInterval(() => {
+        setDurationSec((s) => (callState.startedAtMs ? computeElapsed() : s + 1));
+      }, 1000);
       return () => clearInterval(timer);
     } else {
       setDurationSec(0);
     }
-  }, [callState.status]);
+  }, [callState.status, callState.startedAtMs]);
 
   const fmtDuration = (totalSec: number) => {
     const mins = Math.floor(totalSec / 60);
@@ -205,7 +211,7 @@ export function CallView({
     [isFullScreen, position, BOX_WIDTH, BOX_HEIGHT],
   );
 
-  const { status, callType, remote, incomingCall, isMicOn, isCameraOn, isScreenSharing } = callState;
+  const { status, callType, remote, incomingCall, isMicOn, isCameraOn, isScreenSharing, isRemoteSession } = callState;
 
   if (status === "idle") return null;
 
@@ -322,16 +328,16 @@ export function CallView({
         </Box>
       )}
 
-      {/* ── Outgoing calling card (compact floating card so you can chat while calling) ── */}
-      {status === "calling" && (
+      {/* ── Outgoing / remote-session call status card ───────────────────── */}
+      {(status === "calling" || (status === "in-call" && isRemoteSession)) && (
         <Box
           sx={{
             position: "fixed",
             bottom: { xs: 12, sm: 24 },
             right: { xs: 12, sm: 24 },
             zIndex: 9999,
-            width: { xs: "calc(100vw - 24px)", sm: 320 },
-            maxWidth: 360,
+            width: { xs: "calc(100vw - 24px)", sm: 340 },
+            maxWidth: 380,
             bgcolor: "rgba(18, 24, 38, 0.95)",
             backdropFilter: "blur(20px)",
             borderRadius: 3.5,
@@ -344,8 +350,8 @@ export function CallView({
             gap: 2,
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.75 }}>
-            <Box sx={{ position: "relative" }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.75, minWidth: 0 }}>
+            <Box sx={{ position: "relative", flexShrink: 0 }}>
               <Avatar name={remoteName} src={remoteAvatar} size={48} />
               <Box
                 sx={{
@@ -353,7 +359,7 @@ export function CallView({
                   inset: -4,
                   borderRadius: "50%",
                   border: "2px solid",
-                  borderColor: "primary.main",
+                  borderColor: status === "in-call" ? "success.main" : "primary.main",
                   opacity: 0.6,
                   animation: "callPulse 1.2s ease-in-out infinite",
                   "@keyframes callPulse": {
@@ -363,21 +369,27 @@ export function CallView({
                 }}
               />
             </Box>
-            <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "white" }}>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="subtitle2" noWrap sx={{ fontWeight: 700, color: "white" }}>
                 {remoteName}
               </Typography>
-              <Typography variant="caption" sx={{ color: "rgba(255,255,255,0.6)" }}>
-                {isVideo ? "Calling via video…" : "Calling via voice…"}
+              <Typography variant="caption" sx={{ color: "rgba(255,255,255,0.68)", display: "block" }}>
+                {status === "in-call"
+                  ? `${isVideo ? "Video" : "Voice"} · Active in another window · ${fmtDuration(durationSec)}`
+                  : isRemoteSession
+                    ? `${isVideo ? "Video" : "Voice"} · Calling from another window…`
+                    : isVideo
+                      ? "Calling via video…"
+                      : "Calling via voice…"}
               </Typography>
             </Box>
           </Box>
 
-          <Tooltip title="Cancel call">
+          <Tooltip title={status === "in-call" || isRemoteSession ? "End call" : "Cancel call"}>
             <Fab
               size="small"
               onClick={onHangup}
-              sx={{ bgcolor: "error.main", color: "white", width: 42, height: 42, boxShadow: "none", "&:hover": { bgcolor: "error.dark" } }}
+              sx={{ bgcolor: "error.main", color: "white", width: 42, height: 42, flexShrink: 0, boxShadow: "none", "&:hover": { bgcolor: "error.dark" } }}
             >
               <CallEndIcon sx={{ fontSize: 20 }} />
             </Fab>
@@ -386,7 +398,7 @@ export function CallView({
       )}
 
       {/* ── Active call view (Floating Draggable Box or Fullscreen) ──────────── */}
-      {status === "in-call" && (
+      {status === "in-call" && !isRemoteSession && (
         <Box
           sx={
             isFullScreen
