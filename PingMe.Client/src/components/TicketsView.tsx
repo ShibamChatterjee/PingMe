@@ -233,7 +233,7 @@ function TicketRow({ ticket, onClick }: { ticket: Ticket; onClick: () => void })
 
 // Main ticket management view
 
-type SubView = "list" | "detail" | "create";
+type SubView = "list" | "detail";
 
 interface Props {
   orgId?: string;
@@ -265,6 +265,7 @@ export function TicketsView({
   initialTicketId,
 }: Props) {
   const [subView, setSubView] = useState<SubView>(initialTicketId ? "detail" : "list");
+  const [createPanelOpen, setCreatePanelOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
@@ -323,6 +324,7 @@ export function TicketsView({
 
   const handleCreate = async (payload: CreateTicketPayload) => {
     await onCreateTicket(payload);
+    setCreatePanelOpen(false);
     setSubView("detail");
   };
 
@@ -336,19 +338,6 @@ export function TicketsView({
       createdBy: myTicketsOnly ? myUserId : undefined,
     });
   };
-
-  if (subView === "create") {
-    return (
-      <CreateTicketView
-        members={members}
-        myUserId={myUserId}
-        token={token}
-        orgId={orgId}
-        onSubmit={handleCreate}
-        onBack={() => setSubView("list")}
-      />
-    );
-  }
 
   if (subView === "detail" && activeTicket) {
     return (
@@ -437,7 +426,7 @@ export function TicketsView({
         <Button
           variant="contained"
           color="primary"
-          onClick={() => setSubView("create")}
+          onClick={() => setCreatePanelOpen(true)}
           startIcon={<AddIcon />}
           sx={{
             fontWeight: 700,
@@ -634,7 +623,7 @@ export function TicketsView({
             </Typography>
             <Button
               variant="contained"
-              onClick={() => setSubView("create")}
+              onClick={() => setCreatePanelOpen(true)}
               startIcon={<AddIcon />}
               sx={{ textTransform: "none", fontWeight: 700, borderRadius: "8px" }}
             >
@@ -674,6 +663,17 @@ export function TicketsView({
           />
         </Box>
       )}
+
+      {/* Slide-over New Ticket Panel */}
+      <CreateTicketView
+        open={createPanelOpen}
+        members={members}
+        myUserId={myUserId}
+        token={token}
+        orgId={orgId}
+        onSubmit={handleCreate}
+        onClose={() => setCreatePanelOpen(false)}
+      />
     </Box>
   );
 }

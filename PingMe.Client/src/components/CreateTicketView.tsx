@@ -1,15 +1,15 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Box, Typography, TextField, Button, Select, MenuItem,
   FormControl, CircularProgress, Alert, Avatar,
-  IconButton, Tooltip, Menu,
+  IconButton, Menu, Drawer,
 } from "@mui/material";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import AttachFileIcon from "@mui/icons-material/AttachFile";
 import CloseIcon from "@mui/icons-material/Close";
 import InsertDriveFileOutlinedIcon from "@mui/icons-material/InsertDriveFileOutlined";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined";
+import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumberOutlined";
 import type { OrgMember } from "../lib/orgStore";
 import {
   type CreateTicketPayload, type TicketAttachment,
@@ -48,15 +48,24 @@ function isImageFile(type: string, url: string) {
 }
 
 interface Props {
+  open: boolean;
   members: OrgMember[];
   myUserId?: string;
   token?: string;
   orgId?: string;
   onSubmit: (payload: CreateTicketPayload) => Promise<void>;
-  onBack: () => void;
+  onClose: () => void;
 }
 
-export function CreateTicketView({ members, myUserId: _myUserId, token, orgId, onSubmit, onBack }: Props) {
+export function CreateTicketView({
+  open,
+  members,
+  myUserId: _myUserId,
+  token,
+  orgId,
+  onSubmit,
+  onClose,
+}: Props) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<TicketCategory>(TicketCategory.General);
@@ -67,9 +76,23 @@ export function CreateTicketView({ members, myUserId: _myUserId, token, orgId, o
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Menu anchor states
   const [assigneeAnchor, setAssigneeAnchor] = useState<null | HTMLElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Reset form cleanly whenever the panel opens
+  useEffect(() => {
+    if (open) {
+      setTitle("");
+      setDescription("");
+      setCategory(TicketCategory.General);
+      setPriority(TicketPriority.Medium);
+      setAssignee(null);
+      setAttachments([]);
+      setUploadingFiles(false);
+      setSubmitting(false);
+      setError(null);
+    }
+  }, [open]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -96,7 +119,8 @@ export function CreateTicketView({ members, myUserId: _myUserId, token, orgId, o
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!title.trim()) { setError("Title is required."); return; }
     if (!description.trim()) { setError("Description is required."); return; }
     setSubmitting(true);
@@ -110,74 +134,83 @@ export function CreateTicketView({ members, myUserId: _myUserId, token, orgId, o
         assignedTo: assignee?.userId || undefined,
         attachments: attachments.length > 0 ? attachments : undefined,
       });
-    } catch (e: any) {
-      setError(e.message || "Failed to create ticket.");
+    } catch (err: any) {
+      setError(err.message || "Failed to create ticket.");
       setSubmitting(false);
     }
   };
 
   return (
-    <Box sx={{
-      display: "flex",
-      flexDirection: "column",
-      flexGrow: 1,
-      width: "100%",
-      height: "100%",
-      minWidth: 0,
-      overflow: "hidden",
-      bgcolor: "background.default",
-    }}>
-      {/* Top action header */}
-      <Box sx={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        px: 3,
-        py: 2,
-        borderBottom: "1px solid",
-        borderColor: "divider",
-        bgcolor: "background.paper",
-        flexShrink: 0,
-      }}>
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={() => {
+        if (!submitting) onClose();
+      }}
+      slotProps={{
+        paper: {
+          sx: {
+            width: { xs: "100%", sm: 500, md: 560 },
+            maxWidth: "100vw",
+            display: "flex",
+            flexDirection: "column",
+            bgcolor: "background.paper",
+            borderLeft: "1px solid",
+            borderColor: "divider",
+            boxShadow: "-12px 0 32px rgba(0,0,0,0.08)",
+          },
+        },
+      }}
+    >
+      {/* Panel Header */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          px: 3,
+          py: 2,
+          borderBottom: "1px solid",
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          flexShrink: 0,
+        }}
+      >
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-          <Tooltip title="Cancel and go back">
-            <IconButton size="small" onClick={onBack} sx={{ color: "text.secondary" }}>
-              <ArrowBackIcon sx={{ fontSize: 19 }} />
-            </IconButton>
-          </Tooltip>
-          <Typography variant="subtitle1" sx={{ fontWeight: 800, fontSize: "16px" }}>
-            New Ticket
-          </Typography>
-        </Box>
-
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-          <Button
-            size="small"
-            onClick={onBack}
-            disabled={submitting}
-            sx={{ textTransform: "none", color: "text.secondary", fontWeight: 600 }}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="contained"
-            color="primary"
-            size="small"
-            onClick={handleSubmit}
-            disabled={submitting || uploadingFiles || !title.trim() || !description.trim()}
-            endIcon={submitting ? <CircularProgress size={14} color="inherit" /> : null}
+          <Box
             sx={{
-              textTransform: "none",
-              fontWeight: 700,
-              fontSize: "13px",
-              px: 2.5,
-              py: 0.7,
-              borderRadius: "8px",
+              width: 34,
+              height: 34,
+              borderRadius: "9px",
+              bgcolor: "action.hover",
+              border: "1px solid",
+              borderColor: "divider",
+              color: "primary.main",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
             }}
           >
-            {submitting ? "Creating..." : "Create Ticket"}
-          </Button>
+            <ConfirmationNumberOutlinedIcon sx={{ fontSize: 18 }} />
+          </Box>
+          <Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, fontSize: "15.5px", lineHeight: 1.2 }}>
+              New Ticket
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ fontSize: "12px" }}>
+              Fill in the details below to submit a ticket
+            </Typography>
+          </Box>
         </Box>
+
+        <IconButton
+          size="small"
+          onClick={onClose}
+          disabled={submitting}
+          sx={{ color: "text.secondary" }}
+        >
+          <CloseIcon sx={{ fontSize: 19 }} />
+        </IconButton>
       </Box>
 
       {error && (
@@ -186,245 +219,262 @@ export function CreateTicketView({ members, myUserId: _myUserId, token, orgId, o
         </Alert>
       )}
 
-      {/* Editor Content Area */}
-      <Box sx={{ flexGrow: 1, minHeight: 0, overflowY: "auto", p: { xs: 2.5, md: 4 } }}>
-        <Box sx={{ maxWidth: 840, mx: "auto" }}>
+      {/* Scrollable Panel Form Body */}
+      <Box
+        component="form"
+        id="create-ticket-panel-form"
+        onSubmit={handleSubmit}
+        sx={{
+          flexGrow: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          p: 3,
+          display: "flex",
+          flexDirection: "column",
+          gap: 2.5,
+        }}
+      >
+        {/* Ticket Title */}
+        <Box>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.75 }}>
+            Title *
+          </Typography>
+          <TextFieldAny
+            fullWidth
+            autoFocus
+            size="small"
+            placeholder="Brief summary of the issue or request"
+            value={title}
+            onChange={(e: any) => setTitle(e.target.value)}
+            sx={{
+              "& .MuiOutlinedInput-root": {
+                borderRadius: "9px",
+                fontWeight: 600,
+                fontSize: "14px",
+              },
+            }}
+          />
+        </Box>
 
-          {/* Properties Pill Row */}
-          <Box sx={{
-            display: "flex",
-            alignItems: "center",
+        {/* Properties Grid: Category, Priority, Assignee */}
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
             gap: 2,
-            flexWrap: "wrap",
-            mb: 3,
-            pb: 2.5,
-            borderBottom: "1px solid",
-            borderColor: "divider",
-          }}>
-            {/* Category Dropdown */}
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                Category:
-              </Typography>
-              <FormControl size="small">
-                <Select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  sx={{
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
-                    fontWeight: 600,
-                    height: 32,
-                    "& .MuiSelect-select": { py: 0.5, px: 1.5 },
-                  }}
-                >
-                  {CATEGORIES.map((cat) => (
-                    <MenuItem key={cat} value={cat} sx={{ fontSize: "13px" }}>
-                      {cat}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Box>
-
-            {/* Priority Dropdown */}
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                Priority:
-              </Typography>
-              <FormControl size="small">
-                <Select
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value)}
-                  sx={{
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
-                    fontWeight: 600,
-                    height: 32,
-                    "& .MuiSelect-select": { py: 0.5, px: 1.5, display: "flex", alignItems: "center", gap: 1 },
-                  }}
-                >
-                  {PRIORITIES.map((p) => (
-                    <MenuItem key={p.value} value={p.value} sx={{ fontSize: "13px", gap: 1 }}>
-                      <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: p.color }} />
-                      {p.label}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-            </Box>
-
-            {/* Assignee Selector Button */}
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                Assignee:
-              </Typography>
-              <Box
-                onClick={(e) => setAssigneeAnchor(e.currentTarget)}
+          }}
+        >
+          {/* Category */}
+          <Box>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.75 }}>
+              Category
+            </Typography>
+            <FormControl fullWidth size="small">
+              <Select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as TicketCategory)}
                 sx={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 1,
-                  px: 1.5,
-                  py: 0.4,
-                  borderRadius: "8px",
-                  bgcolor: "action.hover",
-                  border: "1px solid",
-                  borderColor: "divider",
-                  cursor: "pointer",
-                  height: 32,
-                  "&:hover": { bgcolor: "action.selected" },
+                  borderRadius: "9px",
+                  fontSize: "13px",
+                  fontWeight: 600,
                 }}
               >
-                {assignee ? (
-                  <>
-                    <Avatar src={assignee.avatarUrl} sx={{ width: 18, height: 18, fontSize: "10px" }}>
-                      {assignee.username?.[0]?.toUpperCase()}
-                    </Avatar>
-                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: "12.5px" }}>
-                      {assignee.username}
-                    </Typography>
-                  </>
-                ) : (
-                  <>
-                    <PersonOutlineOutlinedIcon sx={{ fontSize: 16, color: "text.secondary" }} />
-                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: "12.5px" }}>
-                      Unassigned
-                    </Typography>
-                  </>
-                )}
-              </Box>
-
-              <Menu
-                anchorEl={assigneeAnchor}
-                open={Boolean(assigneeAnchor)}
-                onClose={() => setAssigneeAnchor(null)}
-                slotProps={{ paper: { sx: { borderRadius: "10px", maxHeight: 280, minWidth: 180 } } }}
-              >
-                <MenuItem onClick={() => { setAssignee(null); setAssigneeAnchor(null); }} sx={{ fontSize: "13px", color: "text.secondary" }}>
-                  Unassigned
-                </MenuItem>
-                {members.map((m) => (
-                  <MenuItem key={m.userId} onClick={() => { setAssignee(m); setAssigneeAnchor(null); }} sx={{ fontSize: "13px", gap: 1.5 }}>
-                    <Avatar src={m.avatarUrl} sx={{ width: 22, height: 22, fontSize: "11px" }}>
-                      {m.username?.[0]?.toUpperCase()}
-                    </Avatar>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      {m.username}
-                    </Typography>
+                {CATEGORIES.map((cat) => (
+                  <MenuItem key={cat} value={cat} sx={{ fontSize: "13px" }}>
+                    {cat}
                   </MenuItem>
                 ))}
-              </Menu>
+              </Select>
+            </FormControl>
+          </Box>
+
+          {/* Priority */}
+          <Box>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.75 }}>
+              Priority
+            </Typography>
+            <FormControl fullWidth size="small">
+              <Select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as TicketPriority)}
+                sx={{
+                  borderRadius: "9px",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  "& .MuiSelect-select": { display: "flex", alignItems: "center", gap: 1 },
+                }}
+              >
+                {PRIORITIES.map((p) => (
+                  <MenuItem key={p.value} value={p.value} sx={{ fontSize: "13px", gap: 1 }}>
+                    <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: p.color }} />
+                    {p.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+        </Box>
+
+        {/* Assignee Selector */}
+        <Box>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.75 }}>
+            Assignee
+          </Typography>
+          <Box
+            onClick={(e) => setAssigneeAnchor(e.currentTarget)}
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              px: 1.5,
+              py: 1,
+              borderRadius: "9px",
+              bgcolor: "background.default",
+              border: "1px solid",
+              borderColor: "divider",
+              cursor: "pointer",
+              transition: "border-color 0.15s ease",
+              "&:hover": { borderColor: "text.secondary" },
+            }}
+          >
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+              {assignee ? (
+                <>
+                  <Avatar src={assignee.avatarUrl} sx={{ width: 22, height: 22, fontSize: "11px" }}>
+                    {assignee.username?.[0]?.toUpperCase()}
+                  </Avatar>
+                  <Typography variant="body2" sx={{ fontWeight: 600, fontSize: "13px" }}>
+                    {assignee.username}
+                  </Typography>
+                </>
+              ) : (
+                <>
+                  <PersonOutlineOutlinedIcon sx={{ fontSize: 18, color: "text.secondary" }} />
+                  <Typography variant="body2" color="text.secondary" sx={{ fontSize: "13px" }}>
+                    Unassigned (click to select member)
+                  </Typography>
+                </>
+              )}
             </Box>
           </Box>
 
-          {/* Large Title Input (Clean Linear Style) */}
-          <TextFieldAny
-            fullWidth
-            placeholder="Ticket title..."
-            value={title}
-            onChange={(e: any) => setTitle(e.target.value)}
-            variant="standard"
-            InputProps={{
-              disableUnderline: true,
-              sx: {
-                fontSize: { xs: "22px", md: "26px" },
-                fontWeight: 800,
-                letterSpacing: "-0.5px",
-                color: "text.primary",
-                mb: 2,
-              },
-            }}
-          />
+          <Menu
+            anchorEl={assigneeAnchor}
+            open={Boolean(assigneeAnchor)}
+            onClose={() => setAssigneeAnchor(null)}
+            slotProps={{ paper: { sx: { borderRadius: "10px", maxHeight: 280, minWidth: 220 } } }}
+          >
+            <MenuItem
+              onClick={() => {
+                setAssignee(null);
+                setAssigneeAnchor(null);
+              }}
+              sx={{ fontSize: "13px", color: "text.secondary" }}
+            >
+              Unassigned
+            </MenuItem>
+            {members.map((m) => (
+              <MenuItem
+                key={m.userId}
+                onClick={() => {
+                  setAssignee(m);
+                  setAssigneeAnchor(null);
+                }}
+                sx={{ fontSize: "13px", gap: 1.5 }}
+              >
+                <Avatar src={m.avatarUrl} sx={{ width: 22, height: 22, fontSize: "11px" }}>
+                  {m.username?.[0]?.toUpperCase()}
+                </Avatar>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {m.username}
+                </Typography>
+              </MenuItem>
+            ))}
+          </Menu>
+        </Box>
 
-          {/* Description Multiline Textarea */}
+        {/* Description */}
+        <Box>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.75 }}>
+            Description *
+          </Typography>
           <TextFieldAny
             fullWidth
             multiline
-            minRows={7}
-            placeholder="Add a detailed description, reproduction steps, or context..."
+            minRows={5}
+            placeholder="Add reproduction steps, expected behavior, or context..."
             value={description}
             onChange={(e: any) => setDescription(e.target.value)}
-            variant="standard"
-            InputProps={{
-              disableUnderline: true,
-              sx: {
-                fontSize: "15px",
-                lineHeight: 1.7,
-                color: "text.primary",
-                mb: 4,
+            sx={{
+              "& .MuiOutlinedInput-root": {
+                borderRadius: "9px",
+                fontSize: "13.5px",
+                lineHeight: 1.6,
               },
             }}
           />
+        </Box>
 
-          {/* Attachments Dropzone / List */}
-          <Box sx={{
-            borderTop: "1px solid",
-            borderColor: "divider",
-            pt: 3,
-          }}>
-            <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <AttachFileIcon sx={{ fontSize: 18, color: "text.secondary" }} />
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "14px" }}>
-                  Attachments ({attachments.length})
-                </Typography>
-              </Box>
-
-              <input
-                type="file"
-                multiple
-                ref={fileInputRef}
-                style={{ display: "none" }}
-                onChange={handleFileUpload}
-              />
-
-              <Button
-                size="small"
-                variant="outlined"
-                startIcon={uploadingFiles ? <CircularProgress size={14} /> : <AttachFileIcon sx={{ fontSize: 16 }} />}
-                disabled={uploadingFiles}
-                onClick={() => fileInputRef.current?.click()}
-                sx={{ textTransform: "none", fontWeight: 600, fontSize: "12px", borderRadius: "7px" }}
-              >
-                {uploadingFiles ? "Uploading…" : "+ Attach files"}
-              </Button>
+        {/* Attachments */}
+        <Box sx={{ pt: 1, borderTop: "1px solid", borderColor: "divider" }}>
+          <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+              <AttachFileIcon sx={{ fontSize: 17, color: "text.secondary" }} />
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13px" }}>
+                Attachments ({attachments.length})
+              </Typography>
             </Box>
 
-            {/* Attached file items */}
-            {attachments.length > 0 ? (
-              <Box sx={{
-                display: "grid",
-                gridTemplateColumns: { xs: "1fr", sm: "repeat(auto-fill, minmax(220px, 1fr))" },
-                gap: 1.5,
-              }}>
-                {attachments.map((att, i) => {
-                  const isImg = isImageFile(att.fileType, att.fileUrl);
-                  return (
-                    <Box
-                      key={i}
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1.5,
-                        p: 1.25,
-                        borderRadius: "10px",
-                        bgcolor: "action.hover",
-                        border: "1px solid",
-                        borderColor: "divider",
-                      }}
-                    >
-                      {isImg ? (
-                        <Box
-                          component="img"
-                          src={att.fileUrl}
-                          alt={att.fileName}
-                          sx={{ width: 40, height: 40, borderRadius: "6px", objectFit: "cover", flexShrink: 0 }}
-                        />
-                      ) : (
-                        <Box sx={{
-                          width: 40,
-                          height: 40,
+            <input
+              type="file"
+              multiple
+              ref={fileInputRef}
+              style={{ display: "none" }}
+              onChange={handleFileUpload}
+            />
+
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={uploadingFiles ? <CircularProgress size={13} /> : <AttachFileIcon sx={{ fontSize: 15 }} />}
+              disabled={uploadingFiles}
+              onClick={() => fileInputRef.current?.click()}
+              sx={{ textTransform: "none", fontWeight: 600, fontSize: "12px", borderRadius: "7px" }}
+            >
+              {uploadingFiles ? "Uploading…" : "Attach files"}
+            </Button>
+          </Box>
+
+          {attachments.length > 0 ? (
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+              {attachments.map((att, i) => {
+                const isImg = isImageFile(att.fileType, att.fileUrl);
+                return (
+                  <Box
+                    key={i}
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1.25,
+                      p: 1,
+                      borderRadius: "9px",
+                      bgcolor: "action.hover",
+                      border: "1px solid",
+                      borderColor: "divider",
+                    }}
+                  >
+                    {isImg ? (
+                      <Box
+                        component="img"
+                        src={att.fileUrl}
+                        alt={att.fileName}
+                        sx={{ width: 36, height: 36, borderRadius: "6px", objectFit: "cover", flexShrink: 0 }}
+                      />
+                    ) : (
+                      <Box
+                        sx={{
+                          width: 36,
+                          height: 36,
                           borderRadius: "6px",
                           bgcolor: "background.paper",
                           display: "flex",
@@ -432,55 +482,108 @@ export function CreateTicketView({ members, myUserId: _myUserId, token, orgId, o
                           justifyContent: "center",
                           flexShrink: 0,
                           color: "text.secondary",
-                        }}>
-                          <InsertDriveFileOutlinedIcon sx={{ fontSize: 22 }} />
-                        </Box>
-                      )}
-
-                      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: "12.5px" }} noWrap title={att.fileName}>
-                          {att.fileName}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary" sx={{ fontSize: "11px" }}>
-                          {fmtFileSize(att.fileSize)}
-                        </Typography>
-                      </Box>
-
-                      <IconButton
-                        size="small"
-                        onClick={() => setAttachments(prev => prev.filter((_, idx) => idx !== i))}
-                        sx={{ color: "text.secondary", "&:hover": { color: "error.main" } }}
+                        }}
                       >
-                        <CloseIcon sx={{ fontSize: 16 }} />
-                      </IconButton>
-                    </Box>
-                  );
-                })}
-              </Box>
-            ) : (
-              <Box
-                onClick={() => fileInputRef.current?.click()}
-                sx={{
-                  border: "1px dashed",
-                  borderColor: "divider",
-                  borderRadius: "12px",
-                  p: 3,
-                  textAlign: "center",
-                  cursor: "pointer",
-                  transition: "border-color 0.15s ease",
-                  "&:hover": { borderColor: "primary.main", bgcolor: "action.hover" },
-                }}
-              >
-                <CloudUploadOutlinedIcon sx={{ fontSize: 28, color: "text.secondary", mb: 0.5 }} />
-                <Typography variant="body2" color="text.secondary" sx={{ fontSize: "13px", fontWeight: 500 }}>
-                  Click to browse and upload screenshots, logs, or documents
-                </Typography>
-              </Box>
-            )}
-          </Box>
+                        <InsertDriveFileOutlinedIcon sx={{ fontSize: 20 }} />
+                      </Box>
+                    )}
 
+                    <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, fontSize: "12.5px" }} noWrap title={att.fileName}>
+                        {att.fileName}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ fontSize: "11px" }}>
+                        {fmtFileSize(att.fileSize)}
+                      </Typography>
+                    </Box>
+
+                    <IconButton
+                      size="small"
+                      onClick={() => setAttachments((prev) => prev.filter((_, idx) => idx !== i))}
+                      sx={{ color: "text.secondary", "&:hover": { color: "error.main" } }}
+                    >
+                      <CloseIcon sx={{ fontSize: 16 }} />
+                    </IconButton>
+                  </Box>
+                );
+              })}
+            </Box>
+          ) : (
+            <Box
+              onClick={() => fileInputRef.current?.click()}
+              sx={{
+                border: "1px dashed",
+                borderColor: "divider",
+                borderRadius: "10px",
+                p: 2.25,
+                textAlign: "center",
+                cursor: "pointer",
+                transition: "border-color 0.15s ease",
+                "&:hover": { borderColor: "primary.main", bgcolor: "action.hover" },
+              }}
+            >
+              <CloudUploadOutlinedIcon sx={{ fontSize: 24, color: "text.secondary", mb: 0.25 }} />
+              <Typography variant="body2" color="text.secondary" sx={{ fontSize: "12.5px", fontWeight: 500 }}>
+                Click to upload screenshots, logs, or documents
+              </Typography>
+            </Box>
+          )}
         </Box>
       </Box>
-    </Box>
+
+      {/* Sticky Panel Footer */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          gap: 1.5,
+          px: 3,
+          py: 2,
+          borderTop: "1px solid",
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          flexShrink: 0,
+        }}
+      >
+        <Button
+          variant="outlined"
+          size="small"
+          onClick={onClose}
+          disabled={submitting}
+          sx={{
+            textTransform: "none",
+            color: "text.secondary",
+            borderColor: "divider",
+            fontWeight: 600,
+            borderRadius: "8px",
+            px: 2,
+            py: 0.75,
+          }}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          form="create-ticket-panel-form"
+          variant="contained"
+          color="primary"
+          size="small"
+          disabled={submitting || uploadingFiles || !title.trim() || !description.trim()}
+          endIcon={submitting ? <CircularProgress size={14} color="inherit" /> : null}
+          sx={{
+            textTransform: "none",
+            fontWeight: 700,
+            fontSize: "13px",
+            px: 2.75,
+            py: 0.8,
+            borderRadius: "8px",
+            boxShadow: "none",
+          }}
+        >
+          {submitting ? "Creating..." : "Create Ticket"}
+        </Button>
+      </Box>
+    </Drawer>
   );
 }
