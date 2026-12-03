@@ -20,8 +20,6 @@ import {
   DialogActions,
 } from "@mui/material";
 import {
-  ShieldCheck,
-  Users,
   Eye,
   EyeOff,
   Check,
@@ -30,7 +28,6 @@ import {
   Mail,
   User,
   Hash,
-  Zap,
   KeyRound,
   CheckCircle2,
   ArrowLeft,
@@ -62,13 +59,19 @@ const GoogleIcon = () => (
   </svg>
 );
 
-export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onBackToLanding }: Props) {
+export function AuthScreen({
+  onAuth,
+  hasPendingInvite,
+  initialTab = "login",
+  onBackToLanding,
+}: Props) {
   const [tab, setTab] = useState<"login" | "register">(initialTab);
 
   useEffect(() => {
     setTab(initialTab);
     setErr("");
   }, [initialTab]);
+
   const [form, setForm] = useState({
     username: "",
     email: localStorage.getItem("pingme.rememberEmail") || "",
@@ -93,9 +96,8 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
   const [forgotErr, setForgotErr] = useState("");
   const [forgotSuccess, setForgotSuccess] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
-  const [otpTimeRemaining, setOtpTimeRemaining] = useState(600); // 10 minutes (600s)
+  const [otpTimeRemaining, setOtpTimeRemaining] = useState(600);
 
-  // Resend cooldown timer
   useEffect(() => {
     if (resendCooldown <= 0) return;
     const timer = setInterval(() => {
@@ -104,7 +106,6 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
     return () => clearInterval(timer);
   }, [resendCooldown]);
 
-  // OTP expiration countdown timer (10 mins)
   useEffect(() => {
     if (forgotStep !== 2 || otpTimeRemaining <= 0) return;
     const timer = setInterval(() => {
@@ -119,7 +120,6 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
-  // Password requirements calculation
   const pwdCriteria = {
     length: forgotNewPassword.length >= 8,
     upper: /[A-Z]/.test(forgotNewPassword),
@@ -265,8 +265,8 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
 
         const btnWidth =
           typeof window !== "undefined"
-            ? Math.min(380, Math.max(240, window.innerWidth - 56))
-            : 360;
+            ? Math.min(400, Math.max(240, window.innerWidth - 40))
+            : 380;
 
         if (googleBtnRef.current) {
           googleBtnRef.current.innerHTML = "";
@@ -353,10 +353,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
       if (tab === "register") {
         const auth = await api.register(form.username.trim(), cleanEmail, form.password);
 
-        // Deterministically derive keypair from email + password
         const { publicKey, privateKey } = deriveIdentityKeyPair(cleanEmail, form.password);
-
-        // Publish public key for E2EE
         await api.publishKey(auth.accessToken, publicKey);
 
         if (rememberMe) {
@@ -376,7 +373,6 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
           return;
         }
 
-        // Derive keypair from credentials
         const { publicKey, privateKey } = deriveIdentityKeyPair(cleanEmail, form.password);
 
         try {
@@ -410,780 +406,532 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
     <Box
       sx={{
         width: "100%",
-        height: { xs: "100dvh", md: "100vh" },
+        height: "100dvh",
         display: "flex",
-        flexDirection: { xs: "column", md: "row" },
+        flexDirection: "column",
+        justifyContent: "space-between",
         bgcolor: "#FFFFFF",
-        color: "#0F172A",
+        color: "#1D1C1D",
         fontFamily:
           "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-        overflowY: { xs: "auto", md: "hidden" },
+        overflowY: "auto",
         overflowX: "hidden",
       }}
     >
-      {/* ───────────────────────── ANIMATION KEYFRAMES ───────────────────────── */}
-      <style>{`
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(14px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to   { opacity: 1; }
-        }
-        @keyframes slideInLeft {
-          from { opacity: 0; transform: translateX(-18px); }
-          to   { opacity: 1; transform: translateX(0); }
-        }
-        @keyframes popIn {
-          0%   { opacity: 0; transform: scale(0.94) translateY(10px); }
-          100% { opacity: 1; transform: scale(1) translateY(0); }
-        }
-        @keyframes typingBounce {
-          0%, 80%, 100% { transform: translateY(0);    opacity: 0.3; }
-          40%           { transform: translateY(-4px); opacity: 1;   }
-        }
-        @keyframes pulseRing {
-          0%   { transform: scale(0.85); opacity: 0.75; }
-          70%  { transform: scale(2.2);  opacity: 0;    }
-          100% { transform: scale(0.85); opacity: 0;    }
-        }
-        @keyframes floatY {
-          0%, 100% { transform: translateY(0); }
-          50%      { transform: translateY(-8px); }
-        }
-        @keyframes tickFade {
-          0%   { opacity: 0; transform: translateY(4px); }
-          100% { opacity: 1; transform: translateY(0);   }
-        }
-        @keyframes shimmerLine {
-          0%   { transform: translateX(-100%); }
-          100% { transform: translateX(220%);  }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          *, *::before, *::after {
-            animation-duration: 0.001ms !important;
-            animation-iteration-count: 1 !important;
-            transition-duration: 0.001ms !important;
-          }
-        }
-      `}</style>
-
-      {/* ═══════════════════════════════════════════════════════════════
-          LEFT — CLEAN WHITE WORKSPACE PORTAL PANEL (Desktop md+)
-          ═══════════════════════════════════════════════════════════════ */}
+      {/* ── Top Slack-Style Header (Back | Centered Logo | Create Account / Sign In) ── */}
       <Box
+        component="header"
         sx={{
-          flex: { md: "0 0 46%", lg: "0 0 48%" },
-          width: { md: "46%", lg: "48%" },
-          height: { md: "100vh" },
-          bgcolor: "#F8FAFC",
-          borderRight: { md: "1px solid #E2E8F0" },
-          display: { xs: "none", md: "flex" },
-          flexDirection: "column",
-          justifyContent: "space-between",
-          p: { md: 5, lg: 6 },
-          position: "relative",
-          overflow: "hidden",
-        }}
-      >
-        {/* Top Portal Badge */}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            animation: "fadeInUp 0.5s cubic-bezier(0.16,1,0.3,1) both",
-          }}
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-            <Box
-              sx={{
-                width: 34,
-                height: 34,
-                borderRadius: "9px",
-                bgcolor: "#0F172A",
-                color: "#FFFFFF",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 800,
-                fontSize: "17px",
-              }}
-            >
-              P
-            </Box>
-            <Typography sx={{ fontWeight: 800, color: "#0F172A", fontSize: "17px", letterSpacing: "-0.02em" }}>
-              PingMe
-            </Typography>
-          </Box>
-          <Box
-            sx={{
-              px: 1.25,
-              py: 0.4,
-              borderRadius: "999px",
-              bgcolor: "#FFFFFF",
-              border: "1px solid #E2E8F0",
-              color: "#475569",
-              fontSize: "11px",
-              fontWeight: 700,
-              letterSpacing: "0.06em",
-            }}
-          >
-            WORKSPACE PORTAL
-          </Box>
-        </Box>
-
-        {/* Center Security & Routing Summary */}
-        <Box
-          sx={{
-            maxWidth: 460,
-            my: "auto",
-            animation: "fadeInUp 0.6s cubic-bezier(0.16,1,0.3,1) both",
-            animationDelay: "0.08s",
-          }}
-        >
-          <Typography
-            sx={{
-              fontWeight: 800,
-              letterSpacing: "-0.03em",
-              lineHeight: 1.15,
-              fontSize: { md: "2rem", lg: "2.35rem" },
-              color: "#0F172A",
-              mb: 1.5,
-            }}
-          >
-            Access your encrypted team hub.
-          </Typography>
-          <Typography
-            sx={{
-              color: "#475569",
-              fontSize: "15px",
-              lineHeight: 1.65,
-              mb: 3.5,
-            }}
-          >
-            Sign in to resume your active organizations, or create an account to start a new workspace or join via invite code.
-          </Typography>
-
-          {/* Clean Flat White Readiness Card */}
-          <Box
-            sx={{
-              bgcolor: "#FFFFFF",
-              border: "1px solid #E2E8F0",
-              borderRadius: "16px",
-              p: 2.75,
-              boxShadow: "0 8px 24px -10px rgba(15,23,42,0.06)",
-              display: "flex",
-              flexDirection: "column",
-              gap: 2,
-            }}
-          >
-            {[
-              {
-                icon: <ShieldCheck size={18} color="#059669" />,
-                bg: "#ECFDF5",
-                border: "#A7F3D0",
-                title: "Client-Side Key Protection",
-                desc: "Libsodium identity keys are derived locally on sign in.",
-              },
-              {
-                icon: <Zap size={18} color="#2563EB" />,
-                bg: "#EFF6FF",
-                border: "#BFDBFE",
-                title: "Instant Workspace Routing",
-                desc: "Returning members enter their active workspace immediately.",
-              },
-              {
-                icon: <Users size={18} color="#6D28D9" />,
-                bg: "#F5F3FF",
-                border: "#DDD6FE",
-                title: "Guided Team Onboarding",
-                desc: "New accounts can join with an invite code or launch an org.",
-              },
-            ].map((item) => (
-              <Box key={item.title} sx={{ display: "flex", alignItems: "flex-start", gap: 1.5 }}>
-                <Box
-                  sx={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: "9px",
-                    bgcolor: item.bg,
-                    border: `1px solid ${item.border}`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  {item.icon}
-                </Box>
-                <Box>
-                  <Typography sx={{ fontWeight: 700, fontSize: "13.5px", color: "#0F172A" }}>
-                    {item.title}
-                  </Typography>
-                  <Typography sx={{ fontSize: "12.5px", color: "#64748B", lineHeight: 1.5, mt: 0.2 }}>
-                    {item.desc}
-                  </Typography>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        </Box>
-
-        {/* Bottom Subtle Flow Note */}
-        <Box
-          sx={{
-            pt: 2.5,
-            borderTop: "1px solid #E2E8F0",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <Typography sx={{ fontSize: "12px", fontWeight: 600, color: "#64748B" }}>
-            Protected by TLS + End-to-End Encryption
-          </Typography>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-            <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: "#10B981" }} />
-            <Typography sx={{ fontSize: "12px", fontWeight: 700, color: "#059669" }}>
-              Systems Online
-            </Typography>
-          </Box>
-        </Box>
-      </Box>
-
-      {/* ═══════════════════════════════════════════════════════════════
-          RIGHT — AUTH FORM
-          ═══════════════════════════════════════════════════════════════ */}
-      <Box
-        sx={{
-          flex: { xs: "1 0 auto", md: "0 0 54%", lg: "0 0 52%" },
-          width: { xs: "100%", md: "54%", lg: "52%" },
-          minHeight: { xs: "100dvh", md: "100vh" },
-          height: { md: "100vh" },
-          bgcolor: "#FFFFFF",
-          display: "flex",
-          flexDirection: "column",
+          width: "100%",
+          maxWidth: 1240,
+          mx: "auto",
+          px: { xs: 2, sm: 4 },
+          pt: { xs: 2.5, sm: 4 },
+          pb: 1,
+          display: "grid",
+          gridTemplateColumns: "1fr auto 1fr",
           alignItems: "center",
-          justifyContent: { xs: "flex-start", sm: "center" },
-          px: { xs: 2.5, sm: 5, md: 6, lg: 7 },
-          py: { xs: 3.5, sm: 5 },
-          overflowY: { md: "auto" },
+          gap: 1,
         }}
       >
-        <Box
-          sx={{
-            width: "100%",
-            maxWidth: 420,
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
-          {/* Header */}
-          <Box
-            sx={{
-              mb: 3,
-              animation: "fadeInUp 0.6s cubic-bezier(0.16,1,0.3,1) both",
-            }}
-          >
-            {onBackToLanding && (
-              <Button
-                variant="text"
-                size="small"
-                startIcon={<ArrowLeft size={15} />}
-                onClick={onBackToLanding}
-                sx={{
-                  textTransform: "none",
-                  color: "#64748B",
-                  fontWeight: 600,
-                  fontSize: "13px",
-                  p: 0,
-                  mb: 2,
-                  minWidth: "auto",
-                  "&:hover": { color: "#0F172A", bgcolor: "transparent" },
-                }}
-              >
-                Back to overview
-              </Button>
-            )}
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 2.5 }}>
-              <Box
-                sx={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: "9px",
-                  bgcolor: "#0F172A",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "#FFFFFF",
-                  fontWeight: 800,
-                  fontSize: "17px",
-                }}
-              >
-                P
-              </Box>
-              <Typography sx={{ fontWeight: 800, fontSize: "16.5px", color: "#0F172A" }}>
-                PingMe
-              </Typography>
-            </Box>
-
-            <Typography
+        <Box sx={{ justifySelf: "start" }}>
+          {onBackToLanding && (
+            <Button
+              variant="text"
+              size="small"
+              startIcon={<ArrowLeft size={15} />}
+              onClick={onBackToLanding}
               sx={{
-                fontWeight: 800,
-                letterSpacing: "-0.03em",
-                color: "#0F172A",
-                fontSize: { xs: "1.75rem", sm: "2rem" },
-                mb: 0.75,
-                lineHeight: 1.15,
-              }}
-            >
-              {tab === "login" ? "Welcome back" : "Create your account"}
-            </Typography>
-
-            <Typography sx={{ color: "#64748B", fontSize: "14px", lineHeight: 1.5 }}>
-              {tab === "login"
-                ? "Sign in to continue to your conversations."
-                : "Get started with PingMe in just a few seconds."}
-            </Typography>
-          </Box>
-
-          {hasPendingInvite && (
-            <Alert
-              severity="info"
-              sx={{
-                mb: 2.5,
-                borderRadius: "10px",
+                textTransform: "none",
+                color: "#616061",
+                fontWeight: 600,
                 fontSize: "13px",
-                bgcolor: "rgba(37,99,235,0.07)",
-                border: "1px solid rgba(37,99,235,0.22)",
-                color: "#1E3A8A",
-                "& .MuiAlert-icon": { color: "#2563EB" },
+                p: 0,
+                minWidth: "auto",
+                "&:hover": { color: "#1D1C1D", bgcolor: "transparent" },
               }}
             >
-              <strong>Workspace Invitation:</strong> Sign in or register below to accept your pending workspace invite.
-            </Alert>
+              <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+                Back to overview
+              </Box>
+              <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>
+                Back
+              </Box>
+            </Button>
           )}
+        </Box>
 
-          {/* ── Segmented tab control ── */}
+        {/* Centered PingMe Brand Mark */}
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.1, justifySelf: "center" }}>
           <Box
             sx={{
               position: "relative",
+              width: 32,
+              height: 32,
+              borderRadius: "8px",
+              bgcolor: "#0F172A",
+              color: "#FFFFFF",
               display: "flex",
-              bgcolor: "#F1F5F9",
-              borderRadius: "11px",
-              p: 0.5,
-              mb: 3,
-              animation: "fadeInUp 0.6s cubic-bezier(0.16,1,0.3,1) both",
-              animationDelay: "0.06s",
+              alignItems: "center",
+              justifyContent: "center",
+              fontWeight: 900,
+              fontSize: "16px",
+              flexShrink: 0,
             }}
           >
+            P
             <Box
               sx={{
                 position: "absolute",
-                top: 4,
-                bottom: 4,
-                left: tab === "login" ? 4 : "50%",
-                width: "calc(50% - 4px)",
-                bgcolor: "#FFFFFF",
-                borderRadius: "8px",
-                boxShadow: "0 1px 3px rgba(15,23,42,0.1)",
-                transition: "left 0.28s cubic-bezier(0.4,0,0.2,1)",
+                bottom: -2,
+                right: -2,
+                width: 9,
+                height: 9,
+                borderRadius: "50%",
+                bgcolor: "#10B981",
+                border: "2px solid #FFFFFF",
               }}
             />
-            {(["login", "register"] as const).map((t) => (
-              <Button
-                key={t}
-                onClick={() => {
-                  setTab(t);
-                  setErr("");
-                }}
-                disableRipple
-                sx={{
-                  position: "relative",
-                  zIndex: 1,
-                  flex: 1,
-                  py: 0.95,
-                  textTransform: "none",
-                  fontWeight: 700,
-                  fontSize: "13.5px",
-                  color: tab === t ? "#0F172A" : "#64748B",
-                  bgcolor: "transparent",
-                  transition: "color 0.2s ease",
-                  "&:hover": { bgcolor: "transparent" },
-                }}
-              >
-                {t === "login" ? "Sign In" : "Sign Up"}
-              </Button>
-            ))}
           </Box>
-
-          {/* Form */}
-          <Box
-            component="form"
-            onSubmit={submit}
+          <Typography
             sx={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 2,
-              animation: "fadeInUp 0.6s cubic-bezier(0.16,1,0.3,1) both",
-              animationDelay: "0.12s",
+              fontWeight: 900,
+              fontSize: { xs: "19px", sm: "22px" },
+              letterSpacing: "-0.03em",
+              color: "#0F172A",
             }}
           >
-            {tab === "register" && (
-              <Box sx={{ animation: "fadeInUp 0.4s ease both" }}>
-                <Typography sx={{ color: "#0F172A", fontWeight: 600, mb: 0.75, fontSize: "13px" }}>
-                  Full Name
-                </Typography>
-                <TextFieldAny
-                  placeholder="Enter your full name"
-                  value={form.username}
-                  onChange={(e: any) => setForm((f) => ({ ...f, username: e.target.value }))}
-                  fullWidth
-                  size="small"
-                  autoComplete="name"
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <User size={16} color="#64748B" />
-                      </InputAdornment>
-                    ),
-                  }}
-                  sx={{
-                    "& .MuiOutlinedInput-root": {
-                      borderRadius: "9px",
-                      bgcolor: "#FFFFFF",
-                      color: "#0F172A",
-                      fontSize: "14px",
-                      transition: "box-shadow 0.2s ease",
-                      "& fieldset": { borderColor: "#CBD5E1", transition: "border-color 0.2s ease" },
-                      "&:hover fieldset": { borderColor: "#94A3B8" },
-                      "&.Mui-focused fieldset": { borderColor: "#0F172A", borderWidth: "1.5px" },
-                      "&.Mui-focused": { boxShadow: "0 0 0 4px rgba(15,23,42,0.06)" },
-                    },
-                  }}
-                />
-              </Box>
-            )}
+            PingMe
+          </Typography>
+        </Box>
 
-            <Box>
-              <Typography sx={{ color: "#0F172A", fontWeight: 600, mb: 0.75, fontSize: "13px" }}>
-                Email
-              </Typography>
-              <TextFieldAny
-                placeholder="Enter your email"
-                type="email"
-                value={form.email}
-                onChange={(e: any) => setForm((f) => ({ ...f, email: e.target.value }))}
-                fullWidth
-                size="small"
-                autoComplete="email"
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Mail size={16} color="#64748B" />
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "9px",
-                    bgcolor: "#FFFFFF",
-                    color: "#0F172A",
-                    fontSize: "14px",
-                    transition: "box-shadow 0.2s ease",
-                    "& fieldset": { borderColor: "#CBD5E1", transition: "border-color 0.2s ease" },
-                    "&:hover fieldset": { borderColor: "#94A3B8" },
-                    "&.Mui-focused fieldset": { borderColor: "#0F172A", borderWidth: "1.5px" },
-                    "&.Mui-focused": { boxShadow: "0 0 0 4px rgba(15,23,42,0.06)" },
-                  },
-                }}
-              />
-            </Box>
+        {/* Top-Right Account Toggle */}
+        <Box sx={{ justifySelf: "end", textAlign: "right" }}>
+          <Typography sx={{ fontSize: "12px", color: "#616061", display: { xs: "none", sm: "block" } }}>
+            {tab === "login" ? "New to PingMe?" : "Already using PingMe?"}
+          </Typography>
+          <Typography
+            onClick={() => {
+              setTab(tab === "login" ? "register" : "login");
+              setErr("");
+            }}
+            sx={{
+              fontSize: { xs: "12.5px", sm: "13px" },
+              fontWeight: 700,
+              color: "#2563EB",
+              cursor: "pointer",
+              "&:hover": { textDecoration: "underline" },
+            }}
+          >
+            {tab === "login" ? "Create an account" : "Sign in"}
+          </Typography>
+        </Box>
+      </Box>
 
-            <Box>
-              <Typography sx={{ color: "#0F172A", fontWeight: 600, mb: 0.75, fontSize: "13px" }}>
-                Password
-              </Typography>
-              <TextFieldAny
-                placeholder={
-                  tab === "register" ? "Create a password (min. 6 characters)" : "Enter your password"
-                }
-                type={showPassword ? "text" : "password"}
-                value={form.password}
-                onChange={(e: any) => setForm((f) => ({ ...f, password: e.target.value }))}
-                fullWidth
-                size="small"
-                autoComplete={tab === "register" ? "new-password" : "current-password"}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Lock size={16} color="#64748B" />
-                    </InputAdornment>
-                  ),
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        size="small"
-                        onClick={() => setShowPassword(!showPassword)}
-                        edge="end"
-                        sx={{ color: "#64748B" }}
-                      >
-                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: "9px",
-                    bgcolor: "#FFFFFF",
-                    color: "#0F172A",
-                    fontSize: "14px",
-                    transition: "box-shadow 0.2s ease",
-                    "& fieldset": { borderColor: "#CBD5E1", transition: "border-color 0.2s ease" },
-                    "&:hover fieldset": { borderColor: "#94A3B8" },
-                    "&.Mui-focused fieldset": { borderColor: "#0F172A", borderWidth: "1.5px" },
-                    "&.Mui-focused": { boxShadow: "0 0 0 4px rgba(15,23,42,0.06)" },
-                  },
-                }}
-              />
-            </Box>
-            {tab === "register" && (
-              <Box sx={{ animation: "fadeInUp 0.4s ease both" }}>
-                <Typography sx={{ color: "#0F172A", fontWeight: 600, mb: 0.75, fontSize: "13px" }}>
-                  Confirm Password
-                </Typography>
-                <TextFieldAny
-                  placeholder="Confirm your password"
-                  type={showConfirmPassword ? "text" : "password"}
-                  value={form.confirmPassword}
-                  onChange={(e: any) => setForm((f) => ({ ...f, confirmPassword: e.target.value }))}
-                  fullWidth
-                  size="small"
-                  autoComplete="new-password"
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Lock size={16} color="#64748B" />
-                      </InputAdornment>
-                    ),
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          size="small"
-                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                          edge="end"
-                          sx={{ color: "#64748B" }}
-                        >
-                          {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  }}
-                  sx={{
-                    "& .MuiOutlinedInput-root": {
-                      borderRadius: "9px",
-                      bgcolor: "#FFFFFF",
-                      color: "#0F172A",
-                      fontSize: "14px",
-                      transition: "box-shadow 0.2s ease",
-                      "& fieldset": { borderColor: "#CBD5E1", transition: "border-color 0.2s ease" },
-                      "&:hover fieldset": { borderColor: "#94A3B8" },
-                      "&.Mui-focused fieldset": { borderColor: "#0F172A", borderWidth: "1.5px" },
-                      "&.Mui-focused": { boxShadow: "0 0 0 4px rgba(15,23,42,0.06)" },
-                    },
-                  }}
-                />
-              </Box>
-            )}
-            {tab === "login" && (
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  mt: -0.25,
-                }}
-              >
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      size="small"
-                      sx={{
-                        color: "#94A3B8",
-                        "&.Mui-checked": { color: "#0F172A" },
-                        p: 0.5,
-                      }}
-                    />
-                  }
-                  label={
-                    <Typography sx={{ color: "#475569", fontSize: "13px" }}>Remember me</Typography>
-                  }
-                />
-                <Button
-                  variant="text"
-                  size="small"
-                  onClick={handleOpenForgot}
-                  sx={{
-                    textTransform: "none",
-                    color: "#0F172A",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    p: 0,
-                    minWidth: "auto",
-                    "&:hover": {
-                      color: "#2563EB",
-                      textDecoration: "underline",
-                      bgcolor: "transparent",
-                    },
-                  }}
-                >
-                  Forgot password?
-                </Button>
-              </Box>
-            )}
+      {/* ── Centered Form Container (Slack Auth Layout) ── */}
+      <Box
+        sx={{
+          width: "100%",
+          maxWidth: 420,
+          mx: "auto",
+          px: { xs: 2.5, sm: 0 },
+          py: { xs: 3, sm: 4 },
+          my: "auto",
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        {/* Headline */}
+        <Box sx={{ textAlign: "center", mb: 3 }}>
+          <Typography
+            component="h1"
+            sx={{
+              fontWeight: 900,
+              letterSpacing: "-0.03em",
+              color: "#1D1C1D",
+              fontSize: { xs: "1.75rem", sm: "2.25rem" },
+              lineHeight: 1.15,
+              mb: 1,
+            }}
+          >
+            {tab === "login" ? "Enter your email to sign in" : "Create your PingMe account"}
+          </Typography>
+          <Typography sx={{ color: "#454245", fontSize: { xs: "14px", sm: "15px" }, lineHeight: 1.5 }}>
+            {tab === "login"
+              ? "Or choose another way to sign in."
+              : "Set up your account to create or join a workspace."}
+          </Typography>
+        </Box>
 
-            {err && (
-              <Alert
-                severity="error"
-                sx={{
-                  borderRadius: "9px",
-                  bgcolor: "#FEF2F2",
-                  color: "#DC2626",
-                  border: "1px solid #FEE2E2",
-                  fontSize: "13px",
-                  py: 0.5,
-                  animation: "fadeInUp 0.3s ease both",
-                  "& .MuiAlert-icon": { color: "#DC2626" },
-                }}
-              >
-                {err}
-              </Alert>
-            )}
+        {hasPendingInvite && (
+          <Alert
+            severity="info"
+            sx={{
+              mb: 2.5,
+              borderRadius: "8px",
+              fontSize: "13px",
+              bgcolor: "#EFF6FF",
+              border: "1px solid #BFDBFE",
+              color: "#1E3A8A",
+              "& .MuiAlert-icon": { color: "#2563EB" },
+            }}
+          >
+            <strong>Workspace Invitation:</strong> Sign in or create an account below to accept your invite.
+          </Alert>
+        )}
 
-            {/* Primary action */}
-            <Button
-              type="submit"
-              variant="contained"
+        {/* Form */}
+        <Box
+          component="form"
+          onSubmit={submit}
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 1.75,
+          }}
+        >
+          {tab === "register" && (
+            <TextFieldAny
+              placeholder="Full name"
+              value={form.username}
+              onChange={(e: any) => setForm((f) => ({ ...f, username: e.target.value }))}
               fullWidth
-              size="large"
-              disabled={loading}
+              autoComplete="name"
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <User size={16} color="#616061" />
+                  </InputAdornment>
+                ),
+              }}
               sx={{
-                position: "relative",
-                overflow: "hidden",
-                py: 1.35,
-                fontWeight: 700,
-                fontSize: "14.5px",
-                borderRadius: "9px",
-                textTransform: "none",
-                bgcolor: "#0F172A",
-                color: "#FFFFFF",
-                boxShadow: "none",
-                mt: 0.5,
-                transition: "background-color 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease",
-                "&:hover": {
-                  bgcolor: "#1E293B",
-                  boxShadow: "0 6px 18px -6px rgba(15,23,42,0.45)",
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: "8px",
+                  bgcolor: "#FFFFFF",
+                  color: "#1D1C1D",
+                  fontSize: "15px",
+                  "& fieldset": { borderColor: "#868686" },
+                  "&:hover fieldset": { borderColor: "#1D1C1D" },
+                  "&.Mui-focused fieldset": { borderColor: "#1264A3", borderWidth: "1.5px" },
+                  "&.Mui-focused": { boxShadow: "0 0 0 4px rgba(18,100,163,0.16)" },
                 },
-                "&:active": { transform: "scale(0.985)" },
-                "&.Mui-disabled": { bgcolor: "#94A3B8", color: "#F1F5F9" },
-              }}
-            >
-              {loading ? (
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <CircularProgress size={18} sx={{ color: "#FFFFFF" }} />
-                  <span>{tab === "login" ? "Signing in…" : "Creating account…"}</span>
-                </Box>
-              ) : tab === "login" ? (
-                "Sign In"
-              ) : (
-                "Create Account"
-              )}
-            </Button>
-          </Box>
-
-          {/* Divider */}
-          <Divider sx={{ my: 2.75, borderColor: "#E2E8F0" }}>
-            <Typography
-              sx={{
-                color: "#94A3B8",
-                fontWeight: 600,
-                fontSize: "11px",
-                letterSpacing: "0.1em",
-                px: 1.5,
-              }}
-            >
-              OR
-            </Typography>
-          </Divider>
-
-          {/* Google */}
-          <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
-            <div
-              ref={googleBtnRef}
-              style={{
-                width: "100%",
-                display: googleReady ? "flex" : "none",
-                justifyContent: "center",
-                minHeight: 44,
               }}
             />
-            {!googleReady && (
-              <Button
-                variant="outlined"
-                fullWidth
-                size="large"
-                onClick={() => {
-                  const google = (window as any).google;
-                  if (google?.accounts?.id) {
-                    google.accounts.id.prompt();
-                  } else {
-                    setErr("Google Single Sign-On is loading. Please try again.");
-                  }
-                }}
-                sx={{
-                  py: 1.25,
-                  fontWeight: 600,
-                  fontSize: "14px",
-                  borderRadius: "9px",
-                  textTransform: "none",
-                  borderColor: "#E2E8F0",
-                  color: "#0F172A",
+          )}
+
+          <TextFieldAny
+            placeholder="name@work-email.com"
+            type="email"
+            value={form.email}
+            onChange={(e: any) => setForm((f) => ({ ...f, email: e.target.value }))}
+            fullWidth
+            autoComplete="email"
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Mail size={16} color="#616061" />
+                </InputAdornment>
+              ),
+            }}
+            sx={{
+              "& .MuiOutlinedInput-root": {
+                borderRadius: "8px",
+                bgcolor: "#FFFFFF",
+                color: "#1D1C1D",
+                fontSize: "15px",
+                "& fieldset": { borderColor: "#868686" },
+                "&:hover fieldset": { borderColor: "#1D1C1D" },
+                "&.Mui-focused fieldset": { borderColor: "#1264A3", borderWidth: "1.5px" },
+                "&.Mui-focused": { boxShadow: "0 0 0 4px rgba(18,100,163,0.16)" },
+              },
+            }}
+          />
+
+          <TextFieldAny
+            placeholder={
+              tab === "register" ? "Password (min. 6 characters)" : "Enter your password"
+            }
+            type={showPassword ? "text" : "password"}
+            value={form.password}
+            onChange={(e: any) => setForm((f) => ({ ...f, password: e.target.value }))}
+            fullWidth
+            autoComplete={tab === "register" ? "new-password" : "current-password"}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Lock size={16} color="#616061" />
+                </InputAdornment>
+              ),
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    size="small"
+                    onClick={() => setShowPassword(!showPassword)}
+                    edge="end"
+                    sx={{ color: "#616061" }}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
+            sx={{
+              "& .MuiOutlinedInput-root": {
+                borderRadius: "8px",
+                bgcolor: "#FFFFFF",
+                color: "#1D1C1D",
+                fontSize: "15px",
+                "& fieldset": { borderColor: "#868686" },
+                "&:hover fieldset": { borderColor: "#1D1C1D" },
+                "&.Mui-focused fieldset": { borderColor: "#1264A3", borderWidth: "1.5px" },
+                "&.Mui-focused": { boxShadow: "0 0 0 4px rgba(18,100,163,0.16)" },
+              },
+            }}
+          />
+
+          {tab === "register" && (
+            <TextFieldAny
+              placeholder="Confirm your password"
+              type={showConfirmPassword ? "text" : "password"}
+              value={form.confirmPassword}
+              onChange={(e: any) => setForm((f) => ({ ...f, confirmPassword: e.target.value }))}
+              fullWidth
+              autoComplete="new-password"
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Lock size={16} color="#616061" />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      size="small"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      edge="end"
+                      sx={{ color: "#616061" }}
+                    >
+                      {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
+              sx={{
+                "& .MuiOutlinedInput-root": {
+                  borderRadius: "8px",
                   bgcolor: "#FFFFFF",
-                  boxShadow: "0 1px 2px rgba(15,23,42,0.04)",
-                  transition: "background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease",
+                  color: "#1D1C1D",
+                  fontSize: "15px",
+                  "& fieldset": { borderColor: "#868686" },
+                  "&:hover fieldset": { borderColor: "#1D1C1D" },
+                  "&.Mui-focused fieldset": { borderColor: "#1264A3", borderWidth: "1.5px" },
+                  "&.Mui-focused": { boxShadow: "0 0 0 4px rgba(18,100,163,0.16)" },
+                },
+              }}
+            />
+          )}
+
+          {tab === "login" && (
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                mt: -0.5,
+              }}
+            >
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    size="small"
+                    sx={{
+                      color: "#868686",
+                      "&.Mui-checked": { color: "#2563EB" },
+                      p: 0.5,
+                    }}
+                  />
+                }
+                label={
+                  <Typography sx={{ color: "#454245", fontSize: "13px" }}>Remember me</Typography>
+                }
+              />
+              <Button
+                variant="text"
+                size="small"
+                onClick={handleOpenForgot}
+                sx={{
+                  textTransform: "none",
+                  color: "#2563EB",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  p: 0,
+                  minWidth: "auto",
                   "&:hover": {
-                    bgcolor: "#F8FAFC",
-                    borderColor: "#CBD5E1",
+                    textDecoration: "underline",
+                    bgcolor: "transparent",
                   },
-                  "&:active": { transform: "scale(0.99)" },
                 }}
               >
-                <GoogleIcon />
-                Continue with Google
+                Forgot password?
               </Button>
-            )}
-          </Box>
+            </Box>
+          )}
 
-          {/* Legal */}
-          <Box sx={{ mt: 4, textAlign: "center" }}>
-            <Typography sx={{ color: "#94A3B8", fontSize: "12px", lineHeight: 1.55 }}>
-              By continuing, you agree to PingMe's{" "}
-              <Box component="span" sx={{ color: "#64748B", fontWeight: 600 }}>
-                Terms of Service
-              </Box>{" "}
-              and{" "}
-              <Box component="span" sx={{ color: "#64748B", fontWeight: 600 }}>
-                Privacy Policy
+          {err && (
+            <Alert
+              severity="error"
+              sx={{
+                borderRadius: "8px",
+                bgcolor: "#FEF2F2",
+                color: "#DC2626",
+                border: "1px solid #FEE2E2",
+                fontSize: "13px",
+                py: 0.5,
+                "& .MuiAlert-icon": { color: "#DC2626" },
+              }}
+            >
+              {err}
+            </Alert>
+          )}
+
+          {/* Slack Plum Primary CTA */}
+          <Button
+            type="submit"
+            variant="contained"
+            fullWidth
+            size="large"
+            disabled={loading}
+            sx={{
+              py: 1.35,
+              fontWeight: 700,
+              fontSize: "15px",
+              borderRadius: "8px",
+              textTransform: "none",
+              bgcolor: "#0F172A",
+              color: "#FFFFFF",
+              boxShadow: "none",
+              mt: 0.25,
+              "&:hover": {
+                bgcolor: "#1E293B",
+                boxShadow: "none",
+              },
+              "&.Mui-disabled": { bgcolor: "#94A3B8", color: "#FFFFFF" },
+            }}
+          >
+            {loading ? (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <CircularProgress size={18} sx={{ color: "#FFFFFF" }} />
+                <span>{tab === "login" ? "Signing in…" : "Creating account…"}</span>
               </Box>
-              .
-            </Typography>
-          </Box>
+            ) : tab === "login" ? (
+              "Sign In With Email"
+            ) : (
+              "Create Account"
+            )}
+          </Button>
         </Box>
+
+        {/* Divider */}
+        <Divider sx={{ my: 2.75, borderColor: "#DDDDDD" }}>
+          <Typography
+            sx={{
+              color: "#616061",
+              fontWeight: 600,
+              fontSize: "11.5px",
+              letterSpacing: "0.06em",
+              px: 1.5,
+            }}
+          >
+            {tab === "login" ? "OR SIGN IN WITH" : "OR SIGN UP WITH"}
+          </Typography>
+        </Divider>
+
+        {/* Google */}
+        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
+          <div
+            ref={googleBtnRef}
+            style={{
+              width: "100%",
+              display: googleReady ? "flex" : "none",
+              justifyContent: "center",
+              minHeight: 44,
+            }}
+          />
+          {!googleReady && (
+            <Button
+              variant="outlined"
+              fullWidth
+              size="large"
+              onClick={() => {
+                const google = (window as any).google;
+                if (google?.accounts?.id) {
+                  google.accounts.id.prompt();
+                } else {
+                  setErr("Google Single Sign-On is loading. Please try again.");
+                }
+              }}
+              sx={{
+                py: 1.2,
+                fontWeight: 700,
+                fontSize: "14.5px",
+                borderRadius: "8px",
+                textTransform: "none",
+                borderColor: "#B8B8B8",
+                borderWidth: "1.5px",
+                color: "#1D1C1D",
+                bgcolor: "#FFFFFF",
+                boxShadow: "none",
+                "&:hover": {
+                  bgcolor: "#F8F8FA",
+                  borderColor: "#1D1C1D",
+                  borderWidth: "1.5px",
+                },
+              }}
+            >
+              <GoogleIcon />
+              Google
+            </Button>
+          )}
+        </Box>
+
+        {/* Switch Account / Help */}
+        <Box sx={{ mt: 3, textAlign: "center" }}>
+          <Typography sx={{ color: "#616061", fontSize: "13px" }}>
+            {tab === "login" ? "New to PingMe? " : "Already have an account? "}
+            <Box
+              component="span"
+              onClick={() => {
+                setTab(tab === "login" ? "register" : "login");
+                setErr("");
+              }}
+              sx={{
+                color: "#2563EB",
+                fontWeight: 600,
+                cursor: "pointer",
+                "&:hover": { textDecoration: "underline" },
+              }}
+            >
+              {tab === "login" ? "Create a new account" : "Sign in to your workspace"}
+            </Box>
+          </Typography>
+        </Box>
+      </Box>
+
+      {/* ── Minimal Centered Footer ── */}
+      <Box
+        component="footer"
+        sx={{
+          width: "100%",
+          py: 2.5,
+          px: 2,
+          textAlign: "center",
+        }}
+      >
+        <Typography sx={{ color: "#696969", fontSize: "12px" }}>
+          PingMe • End-to-End Encrypted • Where conversations feel instant.
+        </Typography>
       </Box>
 
       {/* ── Forgot Password Modal ── */}
@@ -1194,14 +942,13 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
           paper: {
             sx: {
               bgcolor: "#FFFFFF",
-              color: "#0F172A",
-              border: "1px solid #E2E8F0",
-              borderRadius: "16px",
+              color: "#1D1C1D",
+              border: "1px solid #E2E2E6",
+              borderRadius: "14px",
               p: { xs: 2.5, sm: 3 },
               maxWidth: 440,
               width: "100%",
-              boxShadow: "0 24px 48px -12px rgba(15,23,42,0.22)",
-              animation: "popIn 0.28s cubic-bezier(0.16,1,0.3,1) both",
+              boxShadow: "0 24px 48px -12px rgba(29,28,29,0.22)",
             },
           },
         }}
@@ -1215,16 +962,12 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 borderRadius: "10px",
                 bgcolor:
                   forgotStep === 4
-                    ? "rgba(16,185,129,0.12)"
-                    : forgotStep === 3
-                      ? "rgba(147,51,234,0.08)"
-                      : "rgba(37,99,235,0.08)",
+                    ? "#ECFDF5"
+                    : "#EFF6FF",
                 color:
                   forgotStep === 4
                     ? "#059669"
-                    : forgotStep === 3
-                      ? "#9333EA"
-                      : "#2563EB",
+                    : "#2563EB",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -1240,7 +983,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
               )}
             </Box>
             <Box>
-              <Typography sx={{ fontWeight: 800, fontSize: "18px", color: "#0F172A", lineHeight: 1.2 }}>
+              <Typography sx={{ fontWeight: 800, fontSize: "18px", color: "#1D1C1D", lineHeight: 1.2 }}>
                 {forgotStep === 1
                   ? "Forgot Password"
                   : forgotStep === 2
@@ -1249,7 +992,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                       ? "Set New Password"
                       : "Password Reset Successfully"}
               </Typography>
-              <Typography sx={{ fontSize: "13px", color: "#64748B", mt: 0.25 }}>
+              <Typography sx={{ fontSize: "13px", color: "#616061", mt: 0.25 }}>
                 {forgotStep === 1
                   ? "Enter your registered email to receive a 6-digit OTP"
                   : forgotStep === 2
@@ -1278,7 +1021,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
           {/* ── STEP 1: Enter Email ── */}
           {forgotStep === 1 && (
             <Box component="form" onSubmit={handleSendOtp} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <Typography sx={{ color: "#475569", fontSize: "13px", lineHeight: 1.55 }}>
+              <Typography sx={{ color: "#454245", fontSize: "13px", lineHeight: 1.55 }}>
                 Enter the email address associated with your PingMe account. We will send you a 6-digit one-time password (OTP) valid for 10 minutes.
               </Typography>
 
@@ -1291,18 +1034,18 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 value={forgotEmail}
                 onChange={(e: any) => setForgotEmail(e.target.value)}
                 autoFocus
-                placeholder="name@company.com"
+                placeholder="name@work-email.com"
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Mail size={16} color="#64748B" />
+                      <Mail size={16} color="#616061" />
                     </InputAdornment>
                   ),
                 }}
                 sx={{
                   "& .MuiOutlinedInput-root": {
-                    borderRadius: "10px",
-                    bgcolor: "#F8FAFC",
+                    borderRadius: "8px",
+                    bgcolor: "#F8F8FA",
                   },
                 }}
               />
@@ -1312,7 +1055,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
           {/* ── STEP 2: Verify OTP ── */}
           {forgotStep === 2 && (
             <Box component="form" onSubmit={handleVerifyOtp} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <Typography sx={{ color: "#475569", fontSize: "13px", lineHeight: 1.55 }}>
+              <Typography sx={{ color: "#454245", fontSize: "13px", lineHeight: 1.55 }}>
                 Enter the 6-digit verification code sent to your email.
               </Typography>
 
@@ -1349,14 +1092,14 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Hash size={18} color="#64748B" />
+                      <Hash size={18} color="#616061" />
                     </InputAdornment>
                   ),
                 }}
                 sx={{
                   "& .MuiOutlinedInput-root": {
-                    borderRadius: "10px",
-                    bgcolor: "#F8FAFC",
+                    borderRadius: "8px",
+                    bgcolor: "#F8F8FA",
                   },
                 }}
               />
@@ -1367,7 +1110,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                     display: "flex",
                     alignItems: "center",
                     gap: 0.75,
-                    color: otpTimeRemaining < 60 ? "#EF4444" : "#64748B",
+                    color: otpTimeRemaining < 60 ? "#EF4444" : "#616061",
                   }}
                 >
                   <Clock size={14} />
@@ -1375,7 +1118,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                     sx={{
                       fontSize: "12.5px",
                       fontWeight: 600,
-                      color: otpTimeRemaining < 60 ? "#EF4444" : "#475569",
+                      color: otpTimeRemaining < 60 ? "#EF4444" : "#454245",
                     }}
                   >
                     {otpTimeRemaining > 0
@@ -1383,13 +1126,13 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                       : "Code expired. Please request a new OTP."}
                   </Typography>
                 </Box>
-                <Typography sx={{ fontSize: "11.5px", color: "#94A3B8" }}>
+                <Typography sx={{ fontSize: "11.5px", color: "#616061" }}>
                   Max 5 attempts
                 </Typography>
               </Box>
 
-              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#F8FAFC", p: 1.5, borderRadius: "10px", border: "1px solid #E2E8F0" }}>
-                <Typography sx={{ fontSize: "12.5px", color: "#475569" }}>
+              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#F8F8FA", p: 1.5, borderRadius: "8px", border: "1px solid #E2E2E6" }}>
+                <Typography sx={{ fontSize: "12.5px", color: "#454245" }}>
                   Didn't receive the code?
                 </Typography>
                 <Button
@@ -1402,7 +1145,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                     textTransform: "none",
                     fontSize: "12px",
                     fontWeight: 600,
-                    color: resendCooldown > 0 ? "#94A3B8" : "#2563EB",
+                    color: resendCooldown > 0 ? "#94A3B8" : "#1264A3",
                     p: 0,
                     minWidth: "auto",
                   }}
@@ -1429,7 +1172,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Lock size={16} color="#64748B" />
+                      <Lock size={16} color="#616061" />
                     </InputAdornment>
                   ),
                   endAdornment: (
@@ -1446,8 +1189,8 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 }}
                 sx={{
                   "& .MuiOutlinedInput-root": {
-                    borderRadius: "10px",
-                    bgcolor: "#F8FAFC",
+                    borderRadius: "8px",
+                    bgcolor: "#F8F8FA",
                   },
                 }}
               />
@@ -1464,7 +1207,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
-                      <Lock size={16} color="#64748B" />
+                      <Lock size={16} color="#616061" />
                     </InputAdornment>
                   ),
                   endAdornment: (
@@ -1481,17 +1224,16 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 }}
                 sx={{
                   "& .MuiOutlinedInput-root": {
-                    borderRadius: "10px",
-                    bgcolor: "#F8FAFC",
+                    borderRadius: "8px",
+                    bgcolor: "#F8F8FA",
                   },
                 }}
               />
 
-              {/* Password Strength Meter */}
               {forgotNewPassword.length > 0 && (
                 <Box sx={{ mt: -0.5 }}>
                   <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.75 }}>
-                    <Typography sx={{ fontSize: "12px", color: "#64748B", fontWeight: 500 }}>
+                    <Typography sx={{ fontSize: "12px", color: "#616061", fontWeight: 500 }}>
                       Password Strength
                     </Typography>
                     <Typography sx={{ fontSize: "12px", color: strengthColor, fontWeight: 700 }}>
@@ -1508,7 +1250,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                           bgcolor:
                             idx <= passedCriteriaCount
                               ? strengthColor
-                              : "#E2E8F0",
+                              : "#E2E2E6",
                           transition: "bgcolor 0.2s ease",
                         }}
                       />
@@ -1517,9 +1259,8 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 </Box>
               )}
 
-              {/* Requirements Checklist */}
-              <Box sx={{ bgcolor: "#F8FAFC", p: 1.5, borderRadius: "10px", border: "1px solid #E2E8F0" }}>
-                <Typography sx={{ fontSize: "12px", fontWeight: 700, color: "#334155", mb: 1 }}>
+              <Box sx={{ bgcolor: "#F8F8FA", p: 1.5, borderRadius: "8px", border: "1px solid #E2E2E6" }}>
+                <Typography sx={{ fontSize: "12px", fontWeight: 700, color: "#1D1C1D", mb: 1 }}>
                   Password Requirements:
                 </Typography>
                 <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0.75 }}>
@@ -1540,7 +1281,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                       <Typography
                         sx={{
                           fontSize: "11.5px",
-                          color: req.ok ? "#0F172A" : "#64748B",
+                          color: req.ok ? "#1D1C1D" : "#616061",
                           fontWeight: req.ok ? 600 : 400,
                         }}
                       >
@@ -1561,7 +1302,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                   width: 56,
                   height: 56,
                   borderRadius: "50%",
-                  bgcolor: "rgba(16,185,129,0.12)",
+                  bgcolor: "#ECFDF5",
                   color: "#059669",
                   display: "flex",
                   alignItems: "center",
@@ -1572,10 +1313,10 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
               >
                 <CheckCircle2 size={32} />
               </Box>
-              <Typography sx={{ fontWeight: 800, fontSize: "17px", color: "#0F172A", mb: 0.5 }}>
+              <Typography sx={{ fontWeight: 800, fontSize: "17px", color: "#1D1C1D", mb: 0.5 }}>
                 Password reset successfully.
               </Typography>
-              <Typography sx={{ color: "#475569", fontSize: "14px", lineHeight: 1.6 }}>
+              <Typography sx={{ color: "#454245", fontSize: "14px", lineHeight: 1.6 }}>
                 You can now sign in using your new password.
               </Typography>
             </Box>
@@ -1583,7 +1324,6 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
         </DialogContent>
 
         <DialogActions sx={{ p: 0, pt: 1.5, gap: 1 }}>
-          {/* Step 1 Actions */}
           {forgotStep === 1 && (
             <>
               <Button
@@ -1593,10 +1333,10 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 sx={{
                   textTransform: "none",
                   fontWeight: 600,
-                  borderRadius: "10px",
+                  borderRadius: "8px",
                   borderColor: "#CBD5E1",
-                  color: "#475569",
-                  "&:hover": { borderColor: "#94A3B8", bgcolor: "#F8FAFC" },
+                  color: "#454245",
+                  "&:hover": { borderColor: "#94A3B8", bgcolor: "#F8F8FA" },
                 }}
               >
                 Cancel
@@ -1611,7 +1351,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                   color: "#FFFFFF",
                   textTransform: "none",
                   fontWeight: 600,
-                  borderRadius: "10px",
+                  borderRadius: "8px",
                   boxShadow: "none",
                   "&:hover": { bgcolor: "#1E293B", boxShadow: "none" },
                 }}
@@ -1621,7 +1361,6 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
             </>
           )}
 
-          {/* Step 2 Actions */}
           {forgotStep === 2 && (
             <>
               <Button
@@ -1635,10 +1374,10 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 sx={{
                   textTransform: "none",
                   fontWeight: 600,
-                  borderRadius: "10px",
+                  borderRadius: "8px",
                   borderColor: "#CBD5E1",
-                  color: "#475569",
-                  "&:hover": { borderColor: "#94A3B8", bgcolor: "#F8FAFC" },
+                  color: "#454245",
+                  "&:hover": { borderColor: "#94A3B8", bgcolor: "#F8F8FA" },
                 }}
               >
                 Change Email
@@ -1653,7 +1392,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                   color: "#FFFFFF",
                   textTransform: "none",
                   fontWeight: 600,
-                  borderRadius: "10px",
+                  borderRadius: "8px",
                   boxShadow: "none",
                   "&:hover": { bgcolor: "#1E293B", boxShadow: "none" },
                 }}
@@ -1663,7 +1402,6 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
             </>
           )}
 
-          {/* Step 3 Actions */}
           {forgotStep === 3 && (
             <>
               <Button
@@ -1677,10 +1415,10 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 sx={{
                   textTransform: "none",
                   fontWeight: 600,
-                  borderRadius: "10px",
+                  borderRadius: "8px",
                   borderColor: "#CBD5E1",
-                  color: "#475569",
-                  "&:hover": { borderColor: "#94A3B8", bgcolor: "#F8FAFC" },
+                  color: "#454245",
+                  "&:hover": { borderColor: "#94A3B8", bgcolor: "#F8F8FA" },
                 }}
               >
                 Back
@@ -1695,7 +1433,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                   color: "#FFFFFF",
                   textTransform: "none",
                   fontWeight: 600,
-                  borderRadius: "10px",
+                  borderRadius: "8px",
                   boxShadow: "none",
                   "&:hover": { bgcolor: "#1E293B", boxShadow: "none" },
                 }}
@@ -1705,7 +1443,6 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
             </>
           )}
 
-          {/* Step 4 Actions */}
           {forgotStep === 4 && (
             <Button
               variant="contained"
@@ -1720,7 +1457,7 @@ export function AuthScreen({ onAuth, hasPendingInvite, initialTab = "login", onB
                 color: "#FFFFFF",
                 textTransform: "none",
                 fontWeight: 600,
-                borderRadius: "10px",
+                borderRadius: "8px",
                 py: 1.2,
                 boxShadow: "none",
                 "&:hover": { bgcolor: "#1E293B", boxShadow: "none" },

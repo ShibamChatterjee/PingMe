@@ -9,18 +9,17 @@ import {
   Clock,
   FileText,
   Hash,
+  Home,
   Layers,
   Lock,
-  MessageSquare,
+  MessageCircle,
   Mic,
   MonitorUp,
-  Palette,
   PenTool,
   PhoneCall,
-  Radio,
-  Shield,
+  Plus,
+  Search,
   ShieldCheck,
-  Sparkles,
   Ticket,
   Users,
   Video,
@@ -32,111 +31,219 @@ interface LandingPageProps {
   onSignIn: () => void;
 }
 
-type PreviewTab = "chat" | "calls" | "workspace" | "security";
+type TopCategory = "knowledge" | "people" | "process" | "platform";
+type HeroMockTab = "overview" | "chat" | "tickets";
 
-const FEATURES = [
+const PINGME_PRIMARY = "#0F172A";
+const PINGME_DARK = "#0F172A";
+const PINGME_ACCENT = "#2563EB";
+const PINGME_TEXT = "#0F172A";
+const PINGME_MUTED = "#475569";
+const PINGME_LINK = "#2563EB";
+const PINGME_BORDER = "#E2E8F0";
+
+const CATEGORY_TABS: {
+  id: TopCategory;
+  label: string;
+  headline: string;
+  subheadline: string;
+  items: {
+    id: string;
+    title: string;
+    desc: string;
+    linkLabel: string;
+    channel: string;
+  }[];
+}[] = [
   {
-    icon: Zap,
-    accentBg: "#EFF6FF",
-    accentBorder: "#BFDBFE",
-    accentText: "#2563EB",
-    badge: "SignalR + Redis",
-    title: "Real-Time Messaging & Presence",
-    desc: "Sub-second WebSocket delivery with live typing indicators, online status dots, unread counters, and real-time read receipts.",
+    id: "people",
+    label: "People",
+    headline: "Let your team connect like people",
+    subheadline:
+      "PingMe's conversational workspace makes collaborating instant across channels, direct messages, and HD calls.",
+    items: [
+      {
+        id: "channels",
+        title: "It all starts with a channel.",
+        desc: "Public and private channels keep engineering, product, and announcements organized with scoped SignalR delivery.",
+        linkLabel: "Start with channels",
+        channel: "product-engineering",
+      },
+      {
+        id: "calls",
+        title: "When talking is easier than typing…",
+        desc: "Launch peer-to-peer HD voice & video calls with one-click screen sharing powered by WebRTC and TURN.",
+        linkLabel: "Try HD calling",
+        channel: "design-sync-call",
+      },
+      {
+        id: "presence",
+        title: "Real-time presence & unread sync.",
+        desc: "Redis Pub/Sub powers instant online status dots, typing indicators, read receipts, and unread badges everywhere.",
+        linkLabel: "Explore live sync",
+        channel: "announcements",
+      },
+    ],
   },
   {
-    icon: ShieldCheck,
-    accentBg: "#ECFDF5",
-    accentBorder: "#A7F3D0",
-    accentText: "#059669",
-    badge: "Libsodium E2EE",
-    title: "End-to-End Encrypted Chats",
-    desc: "Identity keys are derived directly on your device so private messages and channel threads remain readable only by participants.",
+    id: "knowledge",
+    label: "Knowledge",
+    headline: "Keep ideas and files in one place",
+    subheadline:
+      "Brainstorm on shared Excalidraw whiteboards and attach screenshots, docs, and logs up to 25 MB.",
+    items: [
+      {
+        id: "whiteboard",
+        title: "Collaborative Excalidraw canvases.",
+        desc: "Sketch system architecture, UI wireframes, and sprint flows right inside your workspace without leaving PingMe.",
+        linkLabel: "Open whiteboard",
+        channel: "architecture-board",
+      },
+      {
+        id: "files",
+        title: "25 MB secure file & media sharing.",
+        desc: "Drag and drop images, PDFs, and build artifacts into any chat or ticket with automatic preview rendering.",
+        linkLabel: "Share files",
+        channel: "release-assets",
+      },
+      {
+        id: "formatting",
+        title: "Rich messages, emojis & GIFs.",
+        desc: "Express clearly with formatted code blocks, reactions, emoji picker, and instant GIF search.",
+        linkLabel: "See messaging",
+        channel: "general",
+      },
+    ],
   },
   {
-    icon: Video,
-    accentBg: "#F5F3FF",
-    accentBorder: "#DDD6FE",
-    accentText: "#6D28D9",
-    badge: "WebRTC + TURN",
-    title: "HD Audio, Video & Screen Share",
-    desc: "Launch instant 1-on-1 voice or video calls with one-click screen sharing, call state overlays, and automatic in-chat call logs.",
+    id: "process",
+    label: "Process",
+    headline: "Track work without leaving chat",
+    subheadline:
+      "Turn conversations into actionable tickets with priorities, assignees, comments, and live status updates.",
+    items: [
+      {
+        id: "tickets",
+        title: "Built-in workspace ticketing.",
+        desc: "Toggle a full issue tracker per organization — create tickets from a slide-over panel and assign teammates fast.",
+        linkLabel: "View tickets",
+        channel: "support-triage",
+      },
+      {
+        id: "roles",
+        title: "Structured roles & permissions.",
+        desc: "Manage Owners, Admins, Moderators, and Members with workspace policies, suspension controls, and invite codes.",
+        linkLabel: "Manage roles",
+        channel: "workspace-admin",
+      },
+      {
+        id: "orgs",
+        title: "Multi-organization rail switching.",
+        desc: "Switch between different company or project workspaces in one click from the left organization rail.",
+        linkLabel: "Launch workspace",
+        channel: "acme-hq",
+      },
+    ],
   },
   {
-    icon: Layers,
-    accentBg: "#FFFBEB",
-    accentBorder: "#FDE68A",
-    accentText: "#D97706",
-    badge: "Multi-Tenant",
-    title: "Workspaces, Channels & RBAC",
-    desc: "Switch between organizations from one sleek rail. Organize public or private channels, invite teammates via code, and manage roles.",
-  },
-  {
-    icon: Ticket,
-    accentBg: "#FDF2F8",
-    accentBorder: "#FBCFE8",
-    accentText: "#DB2777",
-    badge: "Issue Tracking",
-    title: "Built-In Support Ticketing",
-    desc: "Toggle a full ticket workflow inside any workspace — track priorities, statuses, comments, and file attachments alongside chat.",
-  },
-  {
-    icon: PenTool,
-    accentBg: "#ECFEFF",
-    accentBorder: "#A5F3FC",
-    accentText: "#0891B2",
-    badge: "Excalidraw + Files",
-    title: "Whiteboards, Files & Rich Media",
-    desc: "Sketch ideas on collaborative Excalidraw canvases, upload files up to 25 MB, and react with rich formatting, emojis, and GIFs.",
+    id: "platform",
+    label: "Security",
+    headline: "Private by design on every layer",
+    subheadline:
+      "Client-side libsodium encryption, JWT authentication, and org-isolated SignalR channels keep team data safe.",
+    items: [
+      {
+        id: "e2ee",
+        title: "Libsodium client-side E2EE.",
+        desc: "Identity keys are derived on your device so message content stays protected from end to end.",
+        linkLabel: "Learn about E2EE",
+        channel: "security-vault",
+      },
+      {
+        id: "auth",
+        title: "Google SSO & Redis OTP recovery.",
+        desc: "Sign in smoothly with Google OAuth 2.0 or email/password with Redis-backed 6-digit OTP password reset.",
+        linkLabel: "Sign in now",
+        channel: "identity-access",
+      },
+      {
+        id: "isolation",
+        title: "Organization-scoped isolation.",
+        desc: "Every channel and notification stream is strictly scoped per organization and validated on every hub request.",
+        linkLabel: "Get started",
+        channel: "compliance",
+      },
+    ],
   },
 ];
 
-const WORKFLOW_STEPS = [
+const FEATURE_CARDS = [
   {
-    step: "01",
-    title: "Sign In or Sign Up",
-    desc: "Authenticate with Email or Google SSO in seconds. Client-side encryption keys are initialized automatically.",
-    icon: Sparkles,
+    icon: Zap,
+    title: "Instant SignalR + Redis Sync",
+    desc: "Sub-second WebSocket messaging, live presence dots, typing indicators, and persistent unread counts.",
+    tag: "Real-Time",
   },
   {
-    step: "02",
-    title: "Create or Join a Workspace",
-    desc: "Returning members enter their active workspace immediately. New users can create an organization or join with an invite code.",
-    icon: Users,
+    icon: ShieldCheck,
+    title: "Libsodium End-to-End Encryption",
+    desc: "Client-side keypair derivation ensures private DMs and group channels remain encrypted.",
+    tag: "Security",
   },
   {
-    step: "03",
-    title: "Collaborate Instantly",
-    desc: "Message in real time, start HD video calls, manage support tickets, and sketch on shared whiteboards in one unified space.",
-    icon: MessageSquare,
+    icon: Video,
+    title: "HD Voice, Video & Screen Share",
+    desc: "Peer-to-peer WebRTC calling with TURN fallback, live call controls, and in-chat call logs.",
+    tag: "Calling",
+  },
+  {
+    icon: Layers,
+    title: "Multi-Org Workspaces & RBAC",
+    desc: "Switch organizations via the left rail, configure starter channels, and invite via 8-char code.",
+    tag: "Workspaces",
+  },
+  {
+    icon: Ticket,
+    title: "Integrated Support Ticketing",
+    desc: "Create tickets in a clean side panel, set priorities, assign members, and attach files.",
+    tag: "Tickets",
+  },
+  {
+    icon: PenTool,
+    title: "Excalidraw & 25 MB File Sharing",
+    desc: "Collaborate on interactive whiteboards and share documents, images, and logs seamlessly.",
+    tag: "Collaboration",
   },
 ];
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: 18 },
   visible: (delay = 0) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.5, delay, ease: [0.16, 1, 0.3, 1] as const },
+    transition: { duration: 0.45, delay, ease: [0.16, 1, 0.3, 1] as const },
   }),
 };
 
 export function LandingPage({ onGetStarted, onSignIn }: LandingPageProps) {
-  const [activePreview, setActivePreview] = useState<PreviewTab>("chat");
+  const [heroTab, setHeroTab] = useState<HeroMockTab>("chat");
+  const [activeCat, setActiveCat] = useState<TopCategory>("people");
+  const [activeSubIdx, setActiveSubIdx] = useState(0);
   const [deliveryStep, setDeliveryStep] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => {
       setDeliveryStep((prev) => (prev + 1) % 4);
-    }, 2100);
+    }, 2000);
     return () => clearInterval(timer);
   }, []);
 
+  const currentCat = CATEGORY_TABS.find((c) => c.id === activeCat) || CATEGORY_TABS[0];
+  const currentItem = currentCat.items[activeSubIdx] || currentCat.items[0];
+
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
@@ -147,146 +254,160 @@ export function LandingPage({ onGetStarted, onSignIn }: LandingPageProps) {
         overflowY: "auto",
         overflowX: "hidden",
         bgcolor: "#FFFFFF",
-        color: "#0F172A",
-        position: "relative",
+        color: PINGME_TEXT,
         scrollBehavior: "smooth",
       }}
     >
       {/* ═══════════════════════════════════════════════════════════════════════
-          STICKY TOP NAVIGATION (WHITE EXECUTIVE BAR)
+          WHITE EXECUTIVE NAVBAR
           ═══════════════════════════════════════════════════════════════════════ */}
       <Box
         component="header"
         sx={{
           position: "sticky",
           top: 0,
-          zIndex: 30,
-          bgcolor: "rgba(255, 255, 255, 0.94)",
-          backdropFilter: "blur(10px)",
-          borderBottom: "1px solid #E2E8F0",
+          zIndex: 40,
+          bgcolor: "#FFFFFF",
+          borderBottom: `1px solid ${PINGME_BORDER}`,
         }}
       >
         <Box
           sx={{
-            maxWidth: 1200,
+            maxWidth: 1240,
             mx: "auto",
             px: { xs: 2, sm: 4 },
-            height: { xs: 62, sm: 68 },
+            height: { xs: 64, sm: 72 },
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 1.5,
+            gap: 2,
           }}
         >
-          {/* Logo */}
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, flexShrink: 0 }}>
-            <Box
-              sx={{
-                width: { xs: 32, sm: 36 },
-                height: { xs: 32, sm: 36 },
-                borderRadius: "9px",
-                bgcolor: "#0F172A",
-                color: "#FFFFFF",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 900,
-                fontSize: { xs: "16px", sm: "18px" },
-              }}
-            >
-              P
-            </Box>
-            <Typography
-              sx={{
-                fontWeight: 800,
-                fontSize: { xs: "16.5px", sm: "18px" },
-                letterSpacing: "-0.02em",
-                color: "#0F172A",
-              }}
-            >
-              PingMe
-            </Typography>
-            <Box
-              sx={{
-                display: { xs: "none", sm: "inline-flex" },
-                px: 1,
-                py: 0.25,
-                borderRadius: "6px",
-                bgcolor: "#F1F5F9",
-                border: "1px solid #E2E8F0",
-                color: "#475569",
-                fontSize: "10px",
-                fontWeight: 700,
-                letterSpacing: "0.08em",
-              }}
-            >
-              WORKSPACE
-            </Box>
-          </Box>
-
-          {/* Desktop Navigation Links */}
-          <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center", gap: 3.5 }}>
-            {[
-              { label: "Preview", id: "preview" },
-              { label: "Features", id: "features" },
-              { label: "Security", id: "security" },
-              { label: "Workflow", id: "workflow" },
-            ].map((item) => (
-              <Typography
-                key={item.id}
-                onClick={() => scrollToSection(item.id)}
+          {/* Left: PingMe Brand + Links */}
+          <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 2, md: 4 } }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.15, cursor: "pointer" }} onClick={() => scrollToSection("hero")}>
+              {/* PingMe Geometric Brand Mark */}
+              <Box
                 sx={{
-                  fontSize: "13.5px",
-                  fontWeight: 600,
-                  color: "#475569",
-                  cursor: "pointer",
-                  transition: "color 0.15s ease",
-                  "&:hover": { color: "#0F172A" },
+                  position: "relative",
+                  width: 34,
+                  height: 34,
+                  borderRadius: "9px",
+                  bgcolor: PINGME_DARK,
+                  color: "#FFFFFF",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontWeight: 900,
+                  fontSize: "17px",
+                  flexShrink: 0,
                 }}
               >
-                {item.label}
+                P
+                <Box
+                  sx={{
+                    position: "absolute",
+                    bottom: -2,
+                    right: -2,
+                    width: 10,
+                    height: 10,
+                    borderRadius: "50%",
+                    bgcolor: "#10B981",
+                    border: "2px solid #FFFFFF",
+                  }}
+                />
+              </Box>
+              <Typography sx={{ fontWeight: 900, fontSize: { xs: "18px", sm: "20px" }, letterSpacing: "-0.03em", color: PINGME_TEXT }}>
+                PingMe
               </Typography>
-            ))}
+            </Box>
+
+            <Box sx={{ display: { xs: "none", md: "flex" }, alignItems: "center", gap: 3 }}>
+              {[
+                { label: "Product", id: "showcase" },
+                { label: "Features", id: "all-features" },
+                { label: "Security", id: "showcase", onExtra: () => setActiveCat("platform") },
+                { label: "Workflow", id: "workflow" },
+              ].map((nav) => (
+                <Typography
+                  key={nav.label}
+                  onClick={() => {
+                    if (nav.onExtra) nav.onExtra();
+                    scrollToSection(nav.id);
+                  }}
+                  sx={{
+                    fontSize: "14.5px",
+                    fontWeight: 700,
+                    color: PINGME_TEXT,
+                    cursor: "pointer",
+                    "&:hover": { color: PINGME_ACCENT },
+                  }}
+                >
+                  {nav.label}
+                </Typography>
+              ))}
+            </Box>
           </Box>
 
-          {/* Auth Actions */}
-          <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 0.75, sm: 1.25 }, flexShrink: 0 }}>
+          {/* Right: Sign in + Outlined + Solid Navy GET STARTED */}
+          <Box sx={{ display: "flex", alignItems: "center", gap: { xs: 1, sm: 1.5 }, flexShrink: 0 }}>
             <Button
               variant="text"
               onClick={onSignIn}
               sx={{
-                color: "#334155",
-                fontWeight: 600,
-                fontSize: { xs: "13px", sm: "13.5px" },
+                color: PINGME_TEXT,
+                fontWeight: 700,
+                fontSize: { xs: "13px", sm: "14px" },
                 textTransform: "none",
-                px: { xs: 1.25, sm: 2 },
+                px: { xs: 1, sm: 1.5 },
                 minWidth: "auto",
-                borderRadius: "8px",
-                "&:hover": { bgcolor: "#F1F5F9", color: "#0F172A" },
+                "&:hover": { bgcolor: "#F8FAFC", color: PINGME_ACCENT },
               }}
             >
-              Sign In
+              Sign in
             </Button>
+
+            <Button
+              variant="outlined"
+              onClick={() => scrollToSection("all-features")}
+              sx={{
+                display: { xs: "none", sm: "inline-flex" },
+                color: PINGME_PRIMARY,
+                borderColor: "#CBD5E1",
+                fontWeight: 700,
+                fontSize: "12.5px",
+                letterSpacing: "0.04em",
+                px: 2,
+                py: 0.9,
+                borderRadius: "6px",
+                "&:hover": {
+                  borderColor: PINGME_PRIMARY,
+                  bgcolor: "#F8FAFC",
+                },
+              }}
+            >
+              EXPLORE FEATURES
+            </Button>
+
             <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
               <Button
                 variant="contained"
                 onClick={onGetStarted}
-                endIcon={<ArrowRight size={15} />}
                 sx={{
-                  bgcolor: "#0F172A",
+                  bgcolor: PINGME_ACCENT,
                   color: "#FFFFFF",
                   fontWeight: 700,
-                  fontSize: { xs: "13px", sm: "13.5px" },
-                  textTransform: "none",
+                  fontSize: { xs: "12px", sm: "12.5px" },
+                  letterSpacing: "0.04em",
                   px: { xs: 1.75, sm: 2.25 },
-                  py: { xs: 0.75, sm: 0.9 },
-                  borderRadius: "9px",
+                  py: { xs: 0.85, sm: 0.95 },
+                  borderRadius: "6px",
                   boxShadow: "none",
                   whiteSpace: "nowrap",
-                  "&:hover": { bgcolor: "#1E293B", boxShadow: "0 4px 12px rgba(15,23,42,0.18)" },
+                  "&:hover": { bgcolor: "#1D4ED8", boxShadow: "none" },
                 }}
               >
-                Get Started
+                GET STARTED
               </Button>
             </motion.div>
           </Box>
@@ -294,675 +415,611 @@ export function LandingPage({ onGetStarted, onSignIn }: LandingPageProps) {
       </Box>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          HERO SECTION
+          HERO SECTION (CENTERED LAYOUT + PINGME APP MOCKUP)
           ═══════════════════════════════════════════════════════════════════════ */}
       <Box
-        id="preview"
+        id="hero"
         sx={{
-          maxWidth: 1200,
-          mx: "auto",
+          bgcolor: "#FFFFFF",
+          pt: { xs: 5, sm: 7, md: 8 },
+          pb: { xs: 4, md: 6 },
           px: { xs: 2, sm: 4 },
-          pt: { xs: 4.5, sm: 7, md: 9 },
-          pb: { xs: 6, md: 10 },
+          textAlign: "center",
+          position: "relative",
         }}
       >
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", lg: "1.05fr 0.95fr" },
-            gap: { xs: 4.5, lg: 6 },
-            alignItems: "center",
-          }}
+        <Box sx={{ maxWidth: 960, mx: "auto" }}>
+          <motion.div initial="hidden" animate="visible" custom={0} variants={fadeUp}>
+            <Typography
+              component="h1"
+              sx={{
+                fontWeight: 900,
+                color: PINGME_TEXT,
+                fontSize: { xs: "2.15rem", sm: "3.1rem", md: "3.85rem" },
+                lineHeight: 1.08,
+                letterSpacing: "-0.035em",
+                mb: 2,
+              }}
+            >
+              Where conversations
+              <br />
+              feel instant.
+            </Typography>
+          </motion.div>
+
+          <motion.div initial="hidden" animate="visible" custom={0.08} variants={fadeUp}>
+            <Typography
+              sx={{
+                color: PINGME_MUTED,
+                fontSize: { xs: "15px", sm: "17.5px" },
+                lineHeight: 1.55,
+                maxWidth: 640,
+                mx: "auto",
+                mb: 3.5,
+                fontWeight: 400,
+              }}
+            >
+              PingMe connects your workspace with real-time SignalR channels, client-side encryption, HD calls, and tickets.
+            </Typography>
+          </motion.div>
+
+          <motion.div initial="hidden" animate="visible" custom={0.14} variants={fadeUp}>
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                justifyContent: "center",
+                alignItems: "center",
+                gap: 1.5,
+                mb: 3.5,
+              }}
+            >
+              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} style={{ width: "auto" }}>
+                <Button
+                  variant="contained"
+                  onClick={onGetStarted}
+                  sx={{
+                    bgcolor: PINGME_ACCENT,
+                    color: "#FFFFFF",
+                    fontWeight: 700,
+                    fontSize: "13.5px",
+                    letterSpacing: "0.05em",
+                    px: 3.75,
+                    py: 1.55,
+                    borderRadius: "6px",
+                    boxShadow: "none",
+                    minWidth: { xs: 240, sm: 175 },
+                    "&:hover": { bgcolor: "#1D4ED8", boxShadow: "none" },
+                  }}
+                >
+                  GET STARTED
+                </Button>
+              </motion.div>
+
+              <Button
+                variant="outlined"
+                onClick={() => scrollToSection("showcase")}
+                endIcon={<ArrowRight size={15} />}
+                sx={{
+                  color: PINGME_PRIMARY,
+                  borderColor: "#CBD5E1",
+                  bgcolor: "#FFFFFF",
+                  fontWeight: 700,
+                  fontSize: "13.5px",
+                  letterSpacing: "0.05em",
+                  px: 3.25,
+                  py: 1.5,
+                  borderRadius: "6px",
+                  minWidth: { xs: 240, sm: "auto" },
+                  "&:hover": { borderColor: PINGME_PRIMARY, bgcolor: "#F8FAFC" },
+                }}
+              >
+                EXPLORE PINGME
+              </Button>
+            </Box>
+          </motion.div>
+
+          {/* Subtle capability badges strip */}
+          <motion.div initial="hidden" animate="visible" custom={0.2} variants={fadeUp}>
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: { xs: 1.5, sm: 3.5 },
+                mb: { xs: 4, sm: 5 },
+                color: PINGME_MUTED,
+              }}
+            >
+              <Typography sx={{ fontSize: "12.5px", fontWeight: 600, color: "#64748B" }}>
+                Powered by
+              </Typography>
+              {["SignalR WebSockets", "Redis Pub/Sub", "Libsodium E2EE", "WebRTC HD Calls"].map((tech) => (
+                <Typography
+                  key={tech}
+                  sx={{
+                    fontSize: { xs: "12.5px", sm: "13.5px" },
+                    fontWeight: 800,
+                    color: "#334155",
+                    letterSpacing: "-0.01em",
+                  }}
+                >
+                  {tech}
+                </Typography>
+              ))}
+            </Box>
+          </motion.div>
+        </Box>
+
+        {/* ═════════════════════════════════════════════════════════════════════
+            CENTERED SLATE-FRAMED PINGME WORKSPACE MOCKUP
+            ═════════════════════════════════════════════════════════════════════ */}
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
         >
-          {/* Left Hero Copy */}
-          <Box>
-            <motion.div initial="hidden" animate="visible" custom={0} variants={fadeUp}>
+          <Box
+            sx={{
+              maxWidth: 960,
+              mx: "auto",
+              bgcolor: PINGME_DARK,
+              borderRadius: { xs: "12px", sm: "16px" },
+              p: { xs: "8px", sm: "10px" },
+              boxShadow: "0 28px 60px -15px rgba(15,23,42,0.25)",
+              textAlign: "left",
+            }}
+          >
+            {/* Window Top Bar */}
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                px: { xs: 1, sm: 1.5 },
+                pb: 1,
+                gap: 1.5,
+              }}
+            >
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexShrink: 0 }}>
+                <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: "#EF4444" }} />
+                <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: "#F59E0B" }} />
+                <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: "#10B981" }} />
+              </Box>
+
               <Box
                 sx={{
-                  display: "inline-flex",
+                  flex: 1,
+                  maxWidth: 440,
+                  bgcolor: "#1E293B",
+                  borderRadius: "6px",
+                  px: 1.5,
+                  py: 0.45,
+                  display: "flex",
                   alignItems: "center",
                   gap: 1,
-                  px: 1.5,
-                  py: 0.6,
-                  borderRadius: "999px",
-                  bgcolor: "#F8FAFC",
-                  border: "1px solid #E2E8F0",
-                  mb: { xs: 2.25, sm: 3 },
+                  color: "#CBD5E1",
                 }}
               >
-                <motion.span
-                  animate={{ scale: [1, 1.3, 1], opacity: [1, 0.55, 1] }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    backgroundColor: "#10B981",
-                    display: "inline-block",
-                    flexShrink: 0,
-                  }}
-                />
-                <Typography
-                  sx={{
-                    fontSize: { xs: "11.5px", sm: "12px" },
-                    fontWeight: 700,
-                    color: "#334155",
-                  }}
-                >
-                  End-to-End Encrypted • Real-Time SignalR & WebRTC
+                <Search size={13} />
+                <Typography sx={{ fontSize: "12px", fontWeight: 500 }} noWrap>
+                  Search PingMe Workspace…
                 </Typography>
               </Box>
-            </motion.div>
 
-            <motion.div initial="hidden" animate="visible" custom={0.08} variants={fadeUp}>
-              <Typography
-                component="h1"
-                sx={{
-                  fontWeight: 900,
-                  letterSpacing: "-0.035em",
-                  lineHeight: 1.08,
-                  fontSize: { xs: "2.15rem", sm: "3rem", md: "3.55rem" },
-                  color: "#0F172A",
-                  mb: 2,
-                }}
-              >
-                Where conversations feel instant.
-              </Typography>
-            </motion.div>
-
-            <motion.div initial="hidden" animate="visible" custom={0.16} variants={fadeUp}>
-              <Typography
-                sx={{
-                  color: "#475569",
-                  fontSize: { xs: "15px", sm: "16.5px" },
-                  lineHeight: 1.65,
-                  maxWidth: 560,
-                  mb: 3.5,
-                }}
-              >
-                Real-time messaging, live presence, HD audio & video calls, collaborative
-                whiteboards, and support ticketing — built into one clean, private workspace for modern teams.
-              </Typography>
-            </motion.div>
-
-            <motion.div initial="hidden" animate="visible" custom={0.24} variants={fadeUp}>
-              <Box
-                sx={{
-                  display: "flex",
-                  flexDirection: { xs: "column", sm: "row" },
-                  gap: 1.5,
-                  mb: 4,
-                }}
-              >
-                <motion.div
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  style={{ display: "flex" }}
-                >
-                  <Button
-                    variant="contained"
-                    size="large"
-                    fullWidth
-                    onClick={onGetStarted}
-                    endIcon={<ArrowRight size={17} />}
+              {/* View switcher inside window */}
+              <Box sx={{ display: { xs: "none", sm: "flex" }, gap: 0.5 }}>
+                {(
+                  [
+                    { id: "chat", label: "Chat" },
+                    { id: "overview", label: "Overview" },
+                    { id: "tickets", label: "Tickets" },
+                  ] as const
+                ).map((tab) => (
+                  <Box
+                    key={tab.id}
+                    onClick={() => setHeroTab(tab.id)}
                     sx={{
-                      bgcolor: "#2563EB",
-                      color: "#FFFFFF",
+                      px: 1.1,
+                      py: 0.35,
+                      borderRadius: "5px",
+                      fontSize: "11px",
                       fontWeight: 700,
-                      fontSize: "15px",
-                      textTransform: "none",
-                      px: { xs: 3, sm: 3.5 },
-                      py: 1.4,
-                      borderRadius: "10px",
-                      boxShadow: "0 8px 20px -6px rgba(37,99,235,0.4)",
-                      "&:hover": { bgcolor: "#1D4ED8" },
+                      cursor: "pointer",
+                      bgcolor: heroTab === tab.id ? "#FFFFFF" : "#1E293B",
+                      color: heroTab === tab.id ? PINGME_DARK : "#CBD5E1",
+                      transition: "all 0.15s ease",
                     }}
                   >
-                    Get Started
-                  </Button>
-                </motion.div>
-
-                <Button
-                  variant="outlined"
-                  size="large"
-                  onClick={() => scrollToSection("features")}
-                  sx={{
-                    color: "#0F172A",
-                    borderColor: "#CBD5E1",
-                    bgcolor: "#FFFFFF",
-                    fontWeight: 700,
-                    fontSize: "15px",
-                    textTransform: "none",
-                    px: { xs: 3, sm: 3 },
-                    py: 1.4,
-                    borderRadius: "10px",
-                    "&:hover": {
-                      borderColor: "#94A3B8",
-                      bgcolor: "#F8FAFC",
-                    },
-                  }}
-                >
-                  Explore Features
-                </Button>
-              </Box>
-            </motion.div>
-
-            {/* Quick Capability Strip */}
-            <motion.div initial="hidden" animate="visible" custom={0.32} variants={fadeUp}>
-              <Box
-                sx={{
-                  display: "grid",
-                  gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(4, 1fr)" },
-                  gap: { xs: 2, sm: 1.5 },
-                  pt: 3,
-                  borderTop: "1px solid #E2E8F0",
-                }}
-              >
-                {[
-                  { label: "SignalR Sockets", sub: "Zero-lag sync" },
-                  { label: "Libsodium E2EE", sub: "Device-side keys" },
-                  { label: "WebRTC Calls", sub: "Audio, Video, Screen" },
-                  { label: "Multi-Org", sub: "Roles & Tickets" },
-                ].map((stat) => (
-                  <Box key={stat.label}>
-                    <Typography sx={{ fontSize: "13px", fontWeight: 700, color: "#0F172A" }}>
-                      {stat.label}
-                    </Typography>
-                    <Typography sx={{ fontSize: "12px", color: "#64748B" }}>
-                      {stat.sub}
-                    </Typography>
+                    {tab.label}
                   </Box>
                 ))}
               </Box>
-            </motion.div>
-          </Box>
+            </Box>
 
-          {/* Right Interactive Product Showcase (Clean White Card) */}
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <Box
-              sx={{
-                bgcolor: "#FFFFFF",
-                borderRadius: "18px",
-                border: "1px solid #E2E8F0",
-                boxShadow: "0 20px 50px -15px rgba(15,23,42,0.1)",
-                overflow: "hidden",
-              }}
-            >
-              {/* Window Top Bar + Interactive Mode Switcher */}
-              <Box
-                sx={{
-                  px: { xs: 1.75, sm: 2.25 },
-                  py: 1.4,
-                  bgcolor: "#F8FAFC",
-                  borderBottom: "1px solid #E2E8F0",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: 1,
-                }}
-              >
-                <Box sx={{ display: { xs: "none", sm: "flex" }, alignItems: "center", gap: 0.75 }}>
-                  <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: "#CBD5E1" }} />
-                  <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: "#CBD5E1" }} />
-                  <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: "#CBD5E1" }} />
-                </Box>
-
+            {/* Mobile Tab Bar inside mockup */}
+            <Box sx={{ display: { xs: "flex", sm: "none" }, gap: 0.5, px: 1, pb: 1 }}>
+              {(
+                [
+                  { id: "chat", label: "Chat" },
+                  { id: "overview", label: "Overview" },
+                  { id: "tickets", label: "Tickets" },
+                ] as const
+              ).map((tab) => (
                 <Box
+                  key={tab.id}
+                  onClick={() => setHeroTab(tab.id)}
                   sx={{
-                    display: "flex",
-                    gap: 0.4,
-                    bgcolor: "#E2E8F0",
-                    p: 0.4,
-                    borderRadius: "9px",
-                    width: { xs: "100%", sm: "auto" },
-                    justifyContent: "space-between",
+                    flex: 1,
+                    textAlign: "center",
+                    py: 0.4,
+                    borderRadius: "5px",
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    bgcolor: heroTab === tab.id ? "#FFFFFF" : "#1E293B",
+                    color: heroTab === tab.id ? PINGME_DARK : "#CBD5E1",
                   }}
                 >
-                  {(
-                    [
-                      { id: "chat", label: "Chat" },
-                      { id: "calls", label: "Calls" },
-                      { id: "workspace", label: "Tickets" },
-                      { id: "security", label: "E2EE" },
-                    ] as const
-                  ).map((t) => (
+                  {tab.label}
+                </Box>
+              ))}
+            </Box>
+
+            {/* Inner Workspace App Shell (OrgRail + OrgLeftNav + Main White Surface) */}
+            <Box
+              sx={{
+                display: "flex",
+                minHeight: { xs: 340, sm: 380 },
+                borderRadius: "10px",
+                overflow: "hidden",
+                bgcolor: "#FFFFFF",
+              }}
+            >
+              {/* Rail 1: PingMe Org Rail */}
+              <Box
+                sx={{
+                  width: { xs: 48, sm: 60 },
+                  bgcolor: "#090E1A",
+                  py: 1.5,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexShrink: 0,
+                }}
+              >
+                <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5 }}>
+                  <Box
+                    sx={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: "9px",
+                      bgcolor: "#FFFFFF",
+                      color: PINGME_DARK,
+                      fontWeight: 900,
+                      fontSize: "15px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    A
+                  </Box>
+                  {[
+                    { icon: Home, active: heroTab === "overview", onClick: () => setHeroTab("overview") },
+                    { icon: MessageCircle, active: heroTab === "chat", onClick: () => setHeroTab("chat") },
+                    { icon: Ticket, active: heroTab === "tickets", onClick: () => setHeroTab("tickets") },
+                    { icon: Bell, active: false, onClick: () => setHeroTab("chat") },
+                  ].map((item, i) => {
+                    const Icon = item.icon;
+                    return (
+                      <Box
+                        key={i}
+                        onClick={item.onClick}
+                        sx={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: "8px",
+                          bgcolor: item.active ? "#1E293B" : "transparent",
+                          color: item.active ? "#FFFFFF" : "#94A3B8",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <Icon size={17} />
+                      </Box>
+                    );
+                  })}
+                </Box>
+                <Box
+                  sx={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: "50%",
+                    bgcolor: "#1E293B",
+                    color: "#FFFFFF",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Plus size={15} />
+                </Box>
+              </Box>
+
+              {/* Rail 2: OrgLeftNav (Channels & DMs) */}
+              <Box
+                sx={{
+                  width: 215,
+                  bgcolor: "#111827",
+                  color: "#E2E8F0",
+                  p: 1.75,
+                  display: { xs: "none", md: "flex" },
+                  flexDirection: "column",
+                  gap: 1.75,
+                  flexShrink: 0,
+                  borderLeft: "1px solid #1E293B",
+                }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <Typography sx={{ fontWeight: 800, fontSize: "14.5px", color: "#FFFFFF" }}>
+                    Acme Engineering
+                  </Typography>
+                  <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: "#10B981" }} />
+                </Box>
+
+                <Box>
+                  <Typography sx={{ fontSize: "11px", fontWeight: 700, color: "#64748B", mb: 0.75, textTransform: "uppercase" }}>
+                    Channels
+                  </Typography>
+                  {[
+                    { name: "announcements", active: false },
+                    { name: "product-engineering", active: heroTab === "chat" },
+                    { name: "design-system", active: false },
+                    { name: "general", active: false },
+                  ].map((c) => (
                     <Box
-                      key={t.id}
-                      onClick={() => setActivePreview(t.id)}
+                      key={c.name}
+                      onClick={() => setHeroTab("chat")}
                       sx={{
-                        flex: { xs: 1, sm: "none" },
-                        textAlign: "center",
-                        px: { xs: 1, sm: 1.4 },
-                        py: 0.5,
-                        borderRadius: "7px",
-                        fontSize: "12px",
-                        fontWeight: 700,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        px: 1.1,
+                        py: 0.55,
+                        borderRadius: "6px",
                         cursor: "pointer",
-                        bgcolor: activePreview === t.id ? "#FFFFFF" : "transparent",
-                        color: activePreview === t.id ? "#0F172A" : "#475569",
-                        boxShadow: activePreview === t.id ? "0 1px 3px rgba(15,23,42,0.08)" : "none",
-                        transition: "all 0.18s ease",
-                        "&:hover": { color: "#0F172A" },
+                        bgcolor: c.active ? PINGME_ACCENT : "transparent",
+                        color: c.active ? "#FFFFFF" : "#CBD5E1",
+                        fontSize: "12.5px",
+                        fontWeight: c.active ? 700 : 500,
                       }}
                     >
-                      {t.label}
+                      <Hash size={13} />
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {c.name}
+                      </span>
+                    </Box>
+                  ))}
+                </Box>
+
+                <Box>
+                  <Typography sx={{ fontSize: "11px", fontWeight: 700, color: "#64748B", mb: 0.75, textTransform: "uppercase" }}>
+                    Direct Messages
+                  </Typography>
+                  {[
+                    { name: "Maya Rivera", online: true },
+                    { name: "David Chen", online: true },
+                    { name: "Liam Patel", online: false },
+                  ].map((dm) => (
+                    <Box
+                      key={dm.name}
+                      sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        px: 1.1,
+                        py: 0.5,
+                        fontSize: "12.5px",
+                        color: "#CBD5E1",
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: "50%",
+                          bgcolor: dm.online ? "#10B981" : "#475569",
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {dm.name}
+                      </span>
                     </Box>
                   ))}
                 </Box>
               </Box>
 
-              {/* Animated Preview Body */}
-              <Box
-                sx={{
-                  p: { xs: 2, sm: 2.5 },
-                  minHeight: { xs: 340, sm: 365 },
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
-                }}
-              >
+              {/* Rail 3: Main White Content Area */}
+              <Box sx={{ flex: 1, bgcolor: "#FFFFFF", p: { xs: 2, sm: 3 }, display: "flex", flexDirection: "column", justifyContent: "space-between", minWidth: 0 }}>
                 <AnimatePresence mode="wait">
-                  {activePreview === "chat" && (
+                  {heroTab === "chat" && (
                     <motion.div
-                      key="chat"
+                      key="hero-chat"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.22 }}
+                      style={{ display: "flex", flexDirection: "column", gap: 14, height: "100%", justifyContent: "space-between" }}
+                    >
+                      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", pb: 1.25, borderBottom: `1px solid ${PINGME_BORDER}` }}>
+                        <Box>
+                          <Typography sx={{ fontWeight: 800, fontSize: "15px", color: PINGME_TEXT }}>
+                            # product-engineering
+                          </Typography>
+                          <Typography sx={{ fontSize: "12px", color: PINGME_MUTED }}>
+                            18 members • E2EE enabled
+                          </Typography>
+                        </Box>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, px: 1.2, py: 0.4, borderRadius: "6px", bgcolor: "#ECFDF5", color: "#059669", fontSize: "11.5px", fontWeight: 700 }}>
+                          <Lock size={12} /> Encrypted
+                        </Box>
+                      </Box>
+
+                      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.75 }}>
+                        <Box sx={{ display: "flex", gap: 1.25, alignItems: "flex-start" }}>
+                          <Box sx={{ width: 34, height: 34, borderRadius: "7px", bgcolor: PINGME_ACCENT, color: "#FFFFFF", fontWeight: 800, fontSize: "12px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                            MR
+                          </Box>
+                          <Box>
+                            <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
+                              <Typography sx={{ fontWeight: 800, fontSize: "13.5px", color: PINGME_TEXT }}>
+                                Maya Rivera
+                              </Typography>
+                              <Typography sx={{ fontSize: "11px", color: "#64748B" }}>
+                                10:42 AM
+                              </Typography>
+                            </Box>
+                            <Typography sx={{ fontSize: "13.5px", color: PINGME_TEXT, lineHeight: 1.5, mt: 0.25 }}>
+                              SignalR message streaming and Redis Pub/Sub notifications are live — everything feels instantaneous!
+                            </Typography>
+                          </Box>
+                        </Box>
+
+                        <Box sx={{ display: "flex", gap: 1.25, alignItems: "flex-start" }}>
+                          <Box sx={{ width: 34, height: 34, borderRadius: "7px", bgcolor: PINGME_DARK, color: "#FFFFFF", fontWeight: 800, fontSize: "12px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                            DC
+                          </Box>
+                          <Box sx={{ flex: 1 }}>
+                            <Box sx={{ display: "flex", alignItems: "baseline", gap: 1 }}>
+                              <Typography sx={{ fontWeight: 800, fontSize: "13.5px", color: PINGME_TEXT }}>
+                                David Chen
+                              </Typography>
+                              <Typography sx={{ fontSize: "11px", color: "#64748B" }}>
+                                10:43 AM
+                              </Typography>
+                              <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.35, ml: "auto" }}>
+                                {deliveryStep === 0 && <Clock size={12} color="#64748B" />}
+                                {deliveryStep === 1 && <Check size={13} color="#64748B" />}
+                                {deliveryStep === 2 && <CheckCheck size={14} color="#64748B" />}
+                                {deliveryStep === 3 && <CheckCheck size={14} color={PINGME_LINK} />}
+                                <Typography sx={{ fontSize: "11px", fontWeight: 600, color: deliveryStep === 3 ? PINGME_LINK : "#64748B" }}>
+                                  {["Sending", "Sent", "Delivered", "Read"][deliveryStep]}
+                                </Typography>
+                              </Box>
+                            </Box>
+                            <Typography sx={{ fontSize: "13.5px", color: PINGME_TEXT, lineHeight: 1.5, mt: 0.25 }}>
+                              Awesome! HD WebRTC calling and Excalidraw whiteboards are synced across all members.
+                            </Typography>
+                          </Box>
+                        </Box>
+                      </Box>
+
+                      {/* Composer Bar */}
+                      <Box sx={{ border: `1px solid ${PINGME_BORDER}`, borderRadius: "8px", px: 1.5, py: 1, display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#F8FAFC" }}>
+                        <Typography sx={{ fontSize: "12.5px", color: "#64748B" }}>
+                          Message #product-engineering…
+                        </Typography>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "#64748B" }}>
+                          <Mic size={15} />
+                          <Video size={15} />
+                          <Box sx={{ px: 1, py: 0.35, borderRadius: "5px", bgcolor: "#10B981", color: "#FFFFFF", fontSize: "11px", fontWeight: 700 }}>
+                            Send
+                          </Box>
+                        </Box>
+                      </Box>
+                    </motion.div>
+                  )}
+
+                  {heroTab === "overview" && (
+                    <motion.div
+                      key="hero-overview"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.22 }}
                       style={{ display: "flex", flexDirection: "column", gap: 16 }}
                     >
-                      {/* Channel header */}
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          pb: 1.5,
-                          borderBottom: "1px solid #F1F5F9",
-                        }}
-                      >
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-                          <Box
-                            sx={{
-                              width: 30,
-                              height: 30,
-                              borderRadius: "8px",
-                              bgcolor: "#EFF6FF",
-                              border: "1px solid #DBEAFE",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              color: "#2563EB",
-                            }}
-                          >
-                            <Hash size={15} />
-                          </Box>
-                          <Box>
-                            <Typography sx={{ fontWeight: 700, fontSize: "13.5px", color: "#0F172A" }}>
-                              product-engineering
-                            </Typography>
-                            <Typography sx={{ fontSize: "11.5px", color: "#059669", fontWeight: 600 }}>
-                              18 online • E2EE active
-                            </Typography>
-                          </Box>
-                        </Box>
-                        <Box
-                          sx={{
-                            px: 1,
-                            py: 0.35,
-                            borderRadius: "6px",
-                            bgcolor: "#ECFDF5",
-                            border: "1px solid #A7F3D0",
-                            color: "#059669",
-                            fontSize: "11px",
-                            fontWeight: 700,
-                          }}
-                        >
-                          Live Sync
-                        </Box>
-                      </Box>
-
-                      {/* Incoming message */}
-                      <motion.div
-                        initial={{ opacity: 0, x: -10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.08 }}
-                        style={{ display: "flex", gap: 12, alignItems: "flex-start" }}
-                      >
-                        <Box sx={{ position: "relative", flexShrink: 0 }}>
-                          <Box
-                            sx={{
-                              width: 34,
-                              height: 34,
-                              borderRadius: "50%",
-                              bgcolor: "#0F172A",
-                              color: "#FFFFFF",
-                              fontSize: "12px",
-                              fontWeight: 700,
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            MR
-                          </Box>
-                          <Box
-                            sx={{
-                              position: "absolute",
-                              bottom: -1,
-                              right: -1,
-                              width: 10,
-                              height: 10,
-                              borderRadius: "50%",
-                              bgcolor: "#10B981",
-                              border: "2px solid #FFFFFF",
-                            }}
-                          />
-                        </Box>
-                        <Box sx={{ flex: 1 }}>
-                          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.4 }}>
-                            <Typography sx={{ fontWeight: 700, fontSize: "12.5px", color: "#0F172A" }}>
-                              Maya Rivera
-                            </Typography>
-                            <Typography sx={{ fontSize: "11px", color: "#64748B" }}>10:42 AM</Typography>
-                          </Box>
-                          <Box
-                            sx={{
-                              p: 1.4,
-                              bgcolor: "#F8FAFC",
-                              border: "1px solid #E2E8F0",
-                              borderRadius: "4px 12px 12px 12px",
-                              color: "#1E293B",
-                              fontSize: "13px",
-                              lineHeight: 1.5,
-                            }}
-                          >
-                            SignalR WebSockets and Redis Pub/Sub are running smoothly. Messages arrive instantaneously!
-                          </Box>
-                        </Box>
-                      </motion.div>
-
-                      {/* Outgoing message with live animated delivery ticks */}
-                      <motion.div
-                        initial={{ opacity: 0, x: 10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.16 }}
-                        style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5 }}
-                      >
-                        <Box
-                          sx={{
-                            maxWidth: "86%",
-                            p: 1.4,
-                            bgcolor: "#2563EB",
-                            color: "#FFFFFF",
-                            borderRadius: "12px 12px 4px 12px",
-                            fontSize: "13px",
-                            lineHeight: 1.5,
-                          }}
-                        >
-                          Client-side decryption, live presence, and Excalidraw boards are all synced.
-                        </Box>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-                          <Typography sx={{ fontSize: "11px", color: "#64748B" }}>10:43 AM</Typography>
-                          <Box sx={{ display: "flex", alignItems: "center", gap: 0.4 }}>
-                            {deliveryStep === 0 && (
-                              <>
-                                <Clock size={12} color="#64748B" />
-                                <Typography sx={{ fontSize: "11px", color: "#64748B" }}>Sending</Typography>
-                              </>
-                            )}
-                            {deliveryStep === 1 && (
-                              <>
-                                <Check size={13} color="#64748B" />
-                                <Typography sx={{ fontSize: "11px", color: "#64748B" }}>Sent</Typography>
-                              </>
-                            )}
-                            {deliveryStep === 2 && (
-                              <>
-                                <CheckCheck size={14} color="#475569" />
-                                <Typography sx={{ fontSize: "11px", color: "#475569" }}>Delivered</Typography>
-                              </>
-                            )}
-                            {deliveryStep === 3 && (
-                              <>
-                                <CheckCheck size={14} color="#2563EB" />
-                                <Typography sx={{ fontSize: "11px", color: "#2563EB", fontWeight: 700 }}>
-                                  Read
-                                </Typography>
-                              </>
-                            )}
-                          </Box>
-                        </Box>
-                      </motion.div>
-
-                      {/* Typing pill */}
-                      <Box
-                        sx={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 1,
-                          px: 1.4,
-                          py: 0.75,
-                          borderRadius: "999px",
-                          bgcolor: "#F8FAFC",
-                          border: "1px solid #E2E8F0",
-                          alignSelf: "flex-start",
-                        }}
-                      >
-                        <Box sx={{ display: "flex", gap: 0.4 }}>
-                          {[0, 0.15, 0.3].map((d) => (
-                            <motion.span
-                              key={d}
-                              animate={{ y: [0, -3.5, 0], opacity: [0.4, 1, 0.4] }}
-                              transition={{ duration: 0.9, repeat: Infinity, delay: d }}
-                              style={{
-                                width: 5,
-                                height: 5,
-                                borderRadius: "50%",
-                                backgroundColor: "#2563EB",
-                                display: "inline-block",
-                              }}
-                            />
-                          ))}
-                        </Box>
-                        <Typography sx={{ fontSize: "11.5px", color: "#475569", fontWeight: 500 }}>
-                          David Chen is typing…
+                      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", pb: 1.25, borderBottom: `1px solid ${PINGME_BORDER}` }}>
+                        <Typography sx={{ fontWeight: 800, fontSize: "15.5px", color: PINGME_TEXT }}>
+                          Workspace Overview
+                        </Typography>
+                        <Typography sx={{ fontSize: "12px", color: PINGME_LINK, fontWeight: 700 }}>
+                          Acme Engineering
                         </Typography>
                       </Box>
-                    </motion.div>
-                  )}
 
-                  {activePreview === "calls" && (
-                    <motion.div
-                      key="calls"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.22 }}
-                      style={{ display: "flex", flexDirection: "column", gap: 18 }}
-                    >
-                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                          <Radio size={15} color="#059669" />
-                          <Typography sx={{ fontSize: "13px", fontWeight: 700, color: "#0F172A" }}>
-                            HD WebRTC Call • 04:18
+                      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.75 }}>
+                        <Box sx={{ p: 2, borderRadius: "10px", border: `1px solid ${PINGME_BORDER}`, bgcolor: "#FFFFFF" }}>
+                          <Typography sx={{ fontSize: "12px", fontWeight: 700, color: "#64748B" }}>
+                            Active Channels & Presence
+                          </Typography>
+                          <Typography sx={{ fontSize: "24px", fontWeight: 900, color: PINGME_TEXT, mt: 0.5 }}>
+                            18 online
+                          </Typography>
+                          <Typography sx={{ fontSize: "12px", color: "#059669", fontWeight: 700, mt: 0.5 }}>
+                            • Real-time SignalR connected
                           </Typography>
                         </Box>
-                        <Box
-                          sx={{
-                            px: 1,
-                            py: 0.3,
-                            borderRadius: "6px",
-                            bgcolor: "#ECFDF5",
-                            border: "1px solid #A7F3D0",
-                            color: "#059669",
-                            fontSize: "11px",
-                            fontWeight: 700,
-                          }}
-                        >
-                          TURN Encrypted
+
+                        <Box sx={{ p: 2, borderRadius: "10px", border: `1px solid ${PINGME_BORDER}`, bgcolor: "#FFFFFF" }}>
+                          <Typography sx={{ fontSize: "12px", fontWeight: 700, color: "#64748B" }}>
+                            Security & Encryption
+                          </Typography>
+                          <Typography sx={{ fontSize: "24px", fontWeight: 900, color: PINGME_TEXT, mt: 0.5 }}>
+                            100% E2EE
+                          </Typography>
+                          <Typography sx={{ fontSize: "12px", color: PINGME_ACCENT, fontWeight: 700, mt: 0.5 }}>
+                            • Libsodium device-side keys
+                          </Typography>
                         </Box>
                       </Box>
 
-                      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.5 }}>
-                        {[
-                          { name: "Maya Rivera", role: "Product Lead", initials: "MR", color: "#2563EB", speaking: true },
-                          { name: "You", role: "Engineering", initials: "YO", color: "#0F172A", speaking: false },
-                        ].map((p) => (
-                          <Box
-                            key={p.name}
-                            sx={{
-                              bgcolor: "#F8FAFC",
-                              border: p.speaking ? "1.5px solid #2563EB" : "1px solid #E2E8F0",
-                              borderRadius: "14px",
-                              p: { xs: 2, sm: 2.5 },
-                              display: "flex",
-                              flexDirection: "column",
-                              alignItems: "center",
-                              gap: 1.25,
-                            }}
-                          >
-                            <Box
-                              sx={{
-                                width: 48,
-                                height: 48,
-                                borderRadius: "50%",
-                                bgcolor: p.color,
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                fontWeight: 800,
-                                fontSize: "15px",
-                                color: "#FFFFFF",
-                              }}
-                            >
-                              {p.initials}
-                            </Box>
-                            <Box sx={{ textAlign: "center" }}>
-                              <Typography sx={{ fontSize: "13px", fontWeight: 700, color: "#0F172A" }}>
-                                {p.name}
-                              </Typography>
-                              <Typography sx={{ fontSize: "11px", color: "#64748B" }}>{p.role}</Typography>
-                            </Box>
-                            {p.speaking && (
-                              <Box sx={{ display: "flex", gap: 0.4, height: 14, alignItems: "center" }}>
-                                {[0.4, 0.9, 0.6, 1, 0.5].map((h, idx) => (
-                                  <motion.span
-                                    key={idx}
-                                    animate={{ scaleY: [0.4, h, 0.3] }}
-                                    transition={{ duration: 0.7, repeat: Infinity, delay: idx * 0.1 }}
-                                    style={{
-                                      width: 3,
-                                      height: 12,
-                                      borderRadius: 2,
-                                      backgroundColor: "#2563EB",
-                                      display: "inline-block",
-                                    }}
-                                  />
-                                ))}
-                              </Box>
-                            )}
-                          </Box>
-                        ))}
-                      </Box>
-
-                      <Box sx={{ display: "flex", justifyContent: "center", gap: 1.5, pt: 1 }}>
-                        {[
-                          { icon: Mic, bg: "#F1F5F9", color: "#0F172A", label: "Mic" },
-                          { icon: Video, bg: "#F1F5F9", color: "#0F172A", label: "Video" },
-                          { icon: MonitorUp, bg: "#2563EB", color: "#FFFFFF", label: "Share" },
-                          { icon: PhoneCall, bg: "#DC2626", color: "#FFFFFF", label: "End" },
-                        ].map((btn) => {
-                          const Icon = btn.icon;
-                          return (
-                            <Box
-                              key={btn.label}
-                              sx={{
-                                width: 40,
-                                height: 40,
-                                borderRadius: "50%",
-                                bgcolor: btn.bg,
-                                border: "1px solid #E2E8F0",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                color: btn.color,
-                              }}
-                            >
-                              <Icon size={17} />
-                            </Box>
-                          );
-                        })}
+                      <Box sx={{ p: 1.75, borderRadius: "10px", bgcolor: "#F8FAFC", border: `1px solid ${PINGME_BORDER}`, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+                        <Typography sx={{ fontSize: "13px", fontWeight: 700, color: PINGME_TEXT }}>
+                          Quick Launch: Invite members or open a whiteboard
+                        </Typography>
+                        <Box sx={{ px: 1.4, py: 0.5, borderRadius: "5px", bgcolor: PINGME_DARK, color: "#FFFFFF", fontSize: "11.5px", fontWeight: 700 }}>
+                          Invite Code: ACME-2026
+                        </Box>
                       </Box>
                     </motion.div>
                   )}
 
-                  {activePreview === "workspace" && (
+                  {heroTab === "tickets" && (
                     <motion.div
-                      key="workspace"
+                      key="hero-tickets"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -8 }}
                       transition={{ duration: 0.22 }}
                       style={{ display: "flex", flexDirection: "column", gap: 12 }}
                     >
-                      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 0.5 }}>
-                        <Typography sx={{ fontSize: "13px", fontWeight: 700, color: "#0F172A" }}>
-                          Workspace Tickets & Excalidraw Board
+                      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", pb: 1.25, borderBottom: `1px solid ${PINGME_BORDER}` }}>
+                        <Typography sx={{ fontWeight: 800, fontSize: "15px", color: PINGME_TEXT }}>
+                          Workspace Tickets
                         </Typography>
-                        <Box
-                          sx={{
-                            px: 1,
-                            py: 0.3,
-                            borderRadius: "6px",
-                            bgcolor: "#EFF6FF",
-                            color: "#2563EB",
-                            fontSize: "11px",
-                            fontWeight: 700,
-                          }}
-                        >
-                          3 Active
+                        <Box sx={{ px: 1.25, py: 0.45, borderRadius: "5px", bgcolor: PINGME_ACCENT, color: "#FFFFFF", fontSize: "11.5px", fontWeight: 700 }}>
+                          + New Ticket
                         </Box>
                       </Box>
 
                       {[
-                        {
-                          id: "TKT-104",
-                          title: "Deploy Redis Pub/Sub cluster monitoring",
-                          status: "In Progress",
-                          bg: "#FEF3C7",
-                          color: "#B45309",
-                          priority: "High",
-                        },
-                        {
-                          id: "TKT-105",
-                          title: "Review onboarding Excalidraw architecture",
-                          status: "Resolved",
-                          bg: "#ECFDF5",
-                          color: "#059669",
-                          priority: "Medium",
-                        },
-                        {
-                          id: "TKT-106",
-                          title: "Upload 25MB encrypted release bundle",
-                          status: "Open",
-                          bg: "#EFF6FF",
-                          color: "#2563EB",
-                          priority: "Normal",
-                        },
+                        { num: "TKT-104", title: "Deploy SignalR + Redis backplane", status: "In Progress", bg: "#FEF3C7", color: "#B45309" },
+                        { num: "TKT-105", title: "Update Excalidraw collaboration flow", status: "Resolved", bg: "#ECFDF5", color: "#059669" },
+                        { num: "TKT-106", title: "Review Turn server audio latency", status: "Open", bg: "#EFF6FF", color: "#1D4ED8" },
                       ].map((t) => (
                         <Box
-                          key={t.id}
+                          key={t.num}
                           sx={{
-                            p: 1.5,
-                            bgcolor: "#F8FAFC",
-                            border: "1px solid #E2E8F0",
-                            borderRadius: "11px",
+                            p: 1.4,
+                            borderRadius: "8px",
+                            border: `1px solid ${PINGME_BORDER}`,
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "space-between",
@@ -970,87 +1027,16 @@ export function LandingPage({ onGetStarted, onSignIn }: LandingPageProps) {
                           }}
                         >
                           <Box sx={{ minWidth: 0 }}>
-                            <Typography sx={{ fontSize: "11px", color: "#2563EB", fontWeight: 700 }}>
-                              {t.id} • {t.priority}
+                            <Typography sx={{ fontSize: "11px", fontWeight: 700, color: "#64748B" }}>
+                              {t.num}
                             </Typography>
-                            <Typography sx={{ fontSize: "12.5px", fontWeight: 600, color: "#0F172A" }} noWrap>
+                            <Typography sx={{ fontSize: "13px", fontWeight: 700, color: PINGME_TEXT }} noWrap>
                               {t.title}
                             </Typography>
                           </Box>
-                          <Box
-                            sx={{
-                              px: 1.1,
-                              py: 0.35,
-                              borderRadius: "999px",
-                              bgcolor: t.bg,
-                              color: t.color,
-                              fontSize: "11px",
-                              fontWeight: 700,
-                              whiteSpace: "nowrap",
-                            }}
-                          >
+                          <Box sx={{ px: 1.1, py: 0.35, borderRadius: "999px", bgcolor: t.bg, color: t.color, fontSize: "11px", fontWeight: 700, whiteSpace: "nowrap" }}>
                             {t.status}
                           </Box>
-                        </Box>
-                      ))}
-                    </motion.div>
-                  )}
-
-                  {activePreview === "security" && (
-                    <motion.div
-                      key="security"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.22 }}
-                      style={{ display: "flex", flexDirection: "column", gap: 14 }}
-                    >
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-                        <Box
-                          sx={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: "10px",
-                            bgcolor: "#ECFDF5",
-                            border: "1px solid #A7F3D0",
-                            color: "#059669",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Lock size={18} />
-                        </Box>
-                        <Box>
-                          <Typography sx={{ fontSize: "13.5px", fontWeight: 700, color: "#0F172A" }}>
-                            Zero-Knowledge Encryption Flow
-                          </Typography>
-                          <Typography sx={{ fontSize: "11.5px", color: "#64748B" }}>
-                            Private keys never leave your browser
-                          </Typography>
-                        </Box>
-                      </Box>
-
-                      {[
-                        { step: "1. Key Derivation", detail: "libsodium derives keypair locally on sign in" },
-                        { step: "2. Public Key Registry", detail: "Only your public key is published to MongoDB" },
-                        { step: "3. Scoped Channels", detail: "Hub groups isolated per orgId:chatId" },
-                      ].map((row) => (
-                        <Box
-                          key={row.step}
-                          sx={{
-                            p: 1.4,
-                            borderRadius: "10px",
-                            bgcolor: "#F8FAFC",
-                            border: "1px solid #E2E8F0",
-                          }}
-                        >
-                          <Typography sx={{ fontSize: "12.5px", fontWeight: 700, color: "#059669" }}>
-                            {row.step}
-                          </Typography>
-                          <Typography sx={{ fontSize: "12px", color: "#475569", mt: 0.25 }}>
-                            {row.detail}
-                          </Typography>
                         </Box>
                       ))}
                     </motion.div>
@@ -1058,60 +1044,313 @@ export function LandingPage({ onGetStarted, onSignIn }: LandingPageProps) {
                 </AnimatePresence>
               </Box>
             </Box>
-          </motion.div>
+          </Box>
+        </motion.div>
+      </Box>
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+          4-TAB INTERACTIVE FEATURE SHOWCASE
+          ═══════════════════════════════════════════════════════════════════════ */}
+      <Box
+        id="showcase"
+        sx={{
+          bgcolor: "#FFFFFF",
+          borderTop: `1px solid ${PINGME_BORDER}`,
+          mt: { xs: 4, md: 7 },
+        }}
+      >
+        {/* Top 4-Tab Bar */}
+        <Box sx={{ borderBottom: `1px solid ${PINGME_BORDER}`, bgcolor: "#FFFFFF" }}>
+          <Box
+            sx={{
+              maxWidth: 1000,
+              mx: "auto",
+              display: "grid",
+              gridTemplateColumns: "repeat(4, 1fr)",
+            }}
+          >
+            {CATEGORY_TABS.map((cat) => {
+              const active = activeCat === cat.id;
+              return (
+                <Box
+                  key={cat.id}
+                  onClick={() => {
+                    setActiveCat(cat.id);
+                    setActiveSubIdx(0);
+                  }}
+                  sx={{
+                    textAlign: "center",
+                    py: { xs: 1.75, sm: 2.25 },
+                    px: 1,
+                    cursor: "pointer",
+                    borderBottom: active ? `3px solid ${PINGME_ACCENT}` : "3px solid transparent",
+                    color: active ? PINGME_TEXT : "#64748B",
+                    fontWeight: active ? 800 : 600,
+                    fontSize: { xs: "13px", sm: "15px" },
+                    transition: "all 0.15s ease",
+                    "&:hover": { color: PINGME_TEXT },
+                  }}
+                >
+                  {cat.label}
+                </Box>
+              );
+            })}
+          </Box>
+        </Box>
+
+        {/* Tab Content Section */}
+        <Box sx={{ maxWidth: 1180, mx: "auto", px: { xs: 2, sm: 4 }, py: { xs: 5, md: 8 } }}>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentCat.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.25 }}
+            >
+              {/* Centered Headline & Subheadline */}
+              <Box sx={{ textAlign: "center", maxWidth: 720, mx: "auto", mb: { xs: 4, md: 6 } }}>
+                <Typography
+                  component="h2"
+                  sx={{
+                    fontWeight: 900,
+                    fontSize: { xs: "1.75rem", sm: "2.4rem", md: "2.75rem" },
+                    color: PINGME_TEXT,
+                    letterSpacing: "-0.03em",
+                    lineHeight: 1.12,
+                    mb: 1.5,
+                  }}
+                >
+                  {currentCat.headline}
+                </Typography>
+                <Typography sx={{ fontSize: { xs: "14.5px", sm: "16.5px" }, color: PINGME_MUTED, lineHeight: 1.6 }}>
+                  {currentCat.subheadline}
+                </Typography>
+              </Box>
+
+              {/* Left Accordion List + Right Slate-Framed Window Mockup */}
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: { xs: "1fr", lg: "0.9fr 1.1fr" },
+                  gap: { xs: 4, lg: 6 },
+                  alignItems: "center",
+                }}
+              >
+                {/* Left Vertical Highlighted List */}
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
+                  {currentCat.items.map((item, idx) => {
+                    const isActive = idx === activeSubIdx;
+                    return (
+                      <Box
+                        key={item.id}
+                        onClick={() => setActiveSubIdx(idx)}
+                        sx={{
+                          pl: 2.5,
+                          py: 0.5,
+                          borderLeft: isActive ? `3px solid ${PINGME_ACCENT}` : "3px solid transparent",
+                          cursor: "pointer",
+                          transition: "all 0.18s ease",
+                        }}
+                      >
+                        <Typography
+                          sx={{
+                            fontWeight: 800,
+                            fontSize: { xs: "16px", sm: "18px" },
+                            color: isActive ? PINGME_ACCENT : PINGME_TEXT,
+                            mb: isActive ? 0.75 : 0,
+                          }}
+                        >
+                          {item.title}
+                        </Typography>
+                        {isActive && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            transition={{ duration: 0.2 }}
+                          >
+                            <Typography sx={{ fontSize: "14.5px", color: PINGME_MUTED, lineHeight: 1.6, mb: 1 }}>
+                              {item.desc}
+                            </Typography>
+                            <Box
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onGetStarted();
+                              }}
+                              sx={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 0.6,
+                                color: PINGME_LINK,
+                                fontWeight: 700,
+                                fontSize: "14px",
+                                "&:hover": { textDecoration: "underline" },
+                              }}
+                            >
+                              <span>{item.linkLabel}</span>
+                              <ArrowRight size={14} />
+                            </Box>
+                          </motion.div>
+                        )}
+                      </Box>
+                    );
+                  })}
+                </Box>
+
+                {/* Right Slate Framed Preview */}
+                <Box
+                  sx={{
+                    bgcolor: PINGME_DARK,
+                    borderRadius: "14px",
+                    p: { xs: "8px", sm: "10px" },
+                    boxShadow: "0 20px 45px -12px rgba(15,23,42,0.22)",
+                  }}
+                >
+                  <Box
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      px: 1.25,
+                      pb: 1,
+                    }}
+                  >
+                    <Box sx={{ display: "flex", gap: 0.65 }}>
+                      <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: "#EF4444" }} />
+                      <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: "#F59E0B" }} />
+                      <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: "#10B981" }} />
+                    </Box>
+                    <Typography sx={{ fontSize: "11px", color: "#94A3B8", fontWeight: 600 }}>
+                      #{currentItem.channel}
+                    </Typography>
+                  </Box>
+
+                  <Box sx={{ display: "flex", borderRadius: "8px", overflow: "hidden", bgcolor: "#FFFFFF", minHeight: 280 }}>
+                    {/* Mini Sidebar */}
+                    <Box
+                      sx={{
+                        width: 175,
+                        bgcolor: "#111827",
+                        p: 1.5,
+                        color: "#FFFFFF",
+                        display: { xs: "none", sm: "flex" },
+                        flexDirection: "column",
+                        gap: 1.25,
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Typography sx={{ fontWeight: 800, fontSize: "13px" }}>
+                        PingMe HQ
+                      </Typography>
+                      {["Unreads", "Threads", "Tickets"].map((nav) => (
+                        <Typography key={nav} sx={{ fontSize: "12px", color: "#94A3B8" }}>
+                          {nav}
+                        </Typography>
+                      ))}
+                      <Box sx={{ pt: 0.5 }}>
+                        <Typography sx={{ fontSize: "10.5px", color: "#64748B", fontWeight: 700, mb: 0.5 }}>
+                          ACTIVE CHANNEL
+                        </Typography>
+                        <Box sx={{ px: 1, py: 0.5, borderRadius: "5px", bgcolor: PINGME_ACCENT, fontSize: "12px", fontWeight: 700 }}>
+                          # {currentItem.channel}
+                        </Box>
+                      </Box>
+                    </Box>
+
+                    {/* White Interactive Channel Area */}
+                    <Box sx={{ flex: 1, p: { xs: 2, sm: 2.5 }, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 2 }}>
+                      <Box sx={{ borderBottom: `1px solid ${PINGME_BORDER}`, pb: 1, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <Typography sx={{ fontWeight: 800, fontSize: "14px", color: PINGME_TEXT }}>
+                          # {currentItem.channel}
+                        </Typography>
+                        <Box sx={{ fontSize: "11px", fontWeight: 700, color: "#059669", bgcolor: "#ECFDF5", px: 1, py: 0.3, borderRadius: "5px" }}>
+                          Connected
+                        </Box>
+                      </Box>
+
+                      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+                        <Box sx={{ display: "flex", gap: 1.25 }}>
+                          <Box sx={{ width: 32, height: 32, borderRadius: "6px", bgcolor: PINGME_ACCENT, color: "#FFFFFF", fontWeight: 800, fontSize: "12px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                            FH
+                          </Box>
+                          <Box>
+                            <Typography sx={{ fontWeight: 800, fontSize: "13px", color: PINGME_TEXT }}>
+                              Faisal Hasan
+                            </Typography>
+                            <Typography sx={{ fontSize: "13px", color: PINGME_MUTED, lineHeight: 1.45 }}>
+                              {currentItem.title} {currentItem.desc}
+                            </Typography>
+                          </Box>
+                        </Box>
+
+                        <Box sx={{ display: "flex", gap: 1.25 }}>
+                          <Box sx={{ width: 32, height: 32, borderRadius: "6px", bgcolor: "#059669", color: "#FFFFFF", fontWeight: 800, fontSize: "12px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                            KS
+                          </Box>
+                          <Box>
+                            <Typography sx={{ fontWeight: 800, fontSize: "13px", color: PINGME_TEXT }}>
+                              Kriti Sanyal
+                            </Typography>
+                            <Typography sx={{ fontSize: "13px", color: PINGME_MUTED, lineHeight: 1.45 }}>
+                              Everything is verified and synced live in PingMe!
+                            </Typography>
+                          </Box>
+                        </Box>
+                      </Box>
+
+                      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", bgcolor: "#F8FAFC", border: `1px solid ${PINGME_BORDER}`, borderRadius: "6px", px: 1.5, py: 0.85 }}>
+                        <Typography sx={{ fontSize: "12px", color: "#64748B" }}>
+                          Reply in #{currentItem.channel}…
+                        </Typography>
+                        <Box sx={{ display: "flex", gap: 1, color: "#64748B" }}>
+                          <PhoneCall size={14} />
+                          <MonitorUp size={14} />
+                          <FileText size={14} />
+                        </Box>
+                      </Box>
+                    </Box>
+                  </Box>
+                </Box>
+              </Box>
+            </motion.div>
+          </AnimatePresence>
         </Box>
       </Box>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          ALL FEATURES SECTION (#F8FAFC SUBTLE SURFACE)
+          ALL FEATURES GRID
           ═══════════════════════════════════════════════════════════════════════ */}
       <Box
-        id="features"
+        id="all-features"
         sx={{
           bgcolor: "#F8FAFC",
-          borderTop: "1px solid #E2E8F0",
-          borderBottom: "1px solid #E2E8F0",
+          borderTop: `1px solid ${PINGME_BORDER}`,
+          borderBottom: `1px solid ${PINGME_BORDER}`,
           py: { xs: 6, md: 9 },
         }}
       >
-        <Box sx={{ maxWidth: 1200, mx: "auto", px: { xs: 2, sm: 4 } }}>
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            variants={fadeUp}
-          >
-            <Box sx={{ textAlign: "center", maxWidth: 660, mx: "auto", mb: { xs: 4, md: 6 } }}>
-              <Typography
-                sx={{
-                  fontSize: "12px",
-                  fontWeight: 800,
-                  letterSpacing: "0.1em",
-                  color: "#2563EB",
-                  textTransform: "uppercase",
-                  mb: 1,
-                }}
-              >
-                Everything Your Team Needs
-              </Typography>
-              <Typography
-                component="h2"
-                sx={{
-                  fontSize: { xs: "1.6rem", sm: "2.1rem", md: "2.45rem" },
-                  fontWeight: 800,
-                  letterSpacing: "-0.03em",
-                  color: "#0F172A",
-                  mb: 1.5,
-                  lineHeight: 1.15,
-                }}
-              >
-                Built for speed, privacy, and team clarity.
-              </Typography>
-              <Typography sx={{ color: "#475569", fontSize: { xs: "14.5px", sm: "15.5px" }, lineHeight: 1.6 }}>
-                Every layer of PingMe — from real-time chat and WebRTC calling to tickets and whiteboards — works together seamlessly.
-              </Typography>
-            </Box>
-          </motion.div>
+        <Box sx={{ maxWidth: 1180, mx: "auto", px: { xs: 2, sm: 4 } }}>
+          <Box sx={{ textAlign: "center", maxWidth: 640, mx: "auto", mb: { xs: 4, md: 6 } }}>
+            <Typography sx={{ fontSize: "12px", fontWeight: 800, letterSpacing: "0.08em", color: PINGME_ACCENT, textTransform: "uppercase", mb: 1 }}>
+              Complete Platform
+            </Typography>
+            <Typography
+              component="h2"
+              sx={{
+                fontWeight: 900,
+                fontSize: { xs: "1.65rem", sm: "2.2rem", md: "2.5rem" },
+                color: PINGME_TEXT,
+                letterSpacing: "-0.03em",
+                lineHeight: 1.15,
+                mb: 1.25,
+              }}
+            >
+              Everything your workspace needs out of the box
+            </Typography>
+            <Typography sx={{ fontSize: { xs: "14.5px", sm: "15.5px" }, color: PINGME_MUTED, lineHeight: 1.6 }}>
+              Messaging, calling, ticketing, whiteboards, and encryption unified cleanly.
+            </Typography>
+          </Box>
 
           <Box
             sx={{
@@ -1120,77 +1359,56 @@ export function LandingPage({ onGetStarted, onSignIn }: LandingPageProps) {
               gap: 2.5,
             }}
           >
-            {FEATURES.map((f, idx) => {
+            {FEATURE_CARDS.map((f, idx) => {
               const Icon = f.icon;
               return (
                 <motion.div
                   key={f.title}
                   initial="hidden"
                   whileInView="visible"
-                  viewport={{ once: true, amount: 0.12 }}
+                  viewport={{ once: true, amount: 0.15 }}
                   custom={idx * 0.05}
                   variants={fadeUp}
                   whileHover={{ y: -4 }}
-                  transition={{ duration: 0.2 }}
                 >
                   <Box
                     sx={{
                       height: "100%",
                       p: { xs: 2.5, sm: 3 },
-                      borderRadius: "14px",
                       bgcolor: "#FFFFFF",
-                      border: "1px solid #E2E8F0",
+                      border: `1px solid ${PINGME_BORDER}`,
+                      borderRadius: "10px",
                       display: "flex",
                       flexDirection: "column",
-                      gap: 1.75,
-                      transition: "border-color 0.2s ease, box-shadow 0.2s ease",
-                      "&:hover": {
-                        borderColor: "#CBD5E1",
-                        boxShadow: "0 12px 28px -10px rgba(15,23,42,0.08)",
-                      },
+                      gap: 1.5,
                     }}
                   >
-                    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+                    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                       <Box
                         sx={{
-                          width: 42,
-                          height: 42,
-                          borderRadius: "10px",
-                          bgcolor: f.accentBg,
-                          border: `1px solid ${f.accentBorder}`,
-                          color: f.accentText,
+                          width: 40,
+                          height: 40,
+                          borderRadius: "8px",
+                          bgcolor: "#EFF6FF",
+                          border: "1px solid #BFDBFE",
+                          color: PINGME_ACCENT,
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "center",
-                          flexShrink: 0,
                         }}
                       >
                         <Icon size={20} />
                       </Box>
-                      <Box
-                        sx={{
-                          px: 1.1,
-                          py: 0.35,
-                          borderRadius: "999px",
-                          bgcolor: "#F8FAFC",
-                          border: "1px solid #E2E8F0",
-                          color: "#475569",
-                          fontSize: "11px",
-                          fontWeight: 700,
-                        }}
-                      >
-                        {f.badge}
-                      </Box>
-                    </Box>
-
-                    <Box>
-                      <Typography sx={{ fontWeight: 700, fontSize: "16px", color: "#0F172A", mb: 0.75 }}>
-                        {f.title}
-                      </Typography>
-                      <Typography sx={{ fontSize: "14px", color: "#475569", lineHeight: 1.6 }}>
-                        {f.desc}
+                      <Typography sx={{ fontSize: "11px", fontWeight: 700, color: PINGME_ACCENT, bgcolor: "#EFF6FF", px: 1.1, py: 0.35, borderRadius: "4px" }}>
+                        {f.tag}
                       </Typography>
                     </Box>
+                    <Typography sx={{ fontWeight: 800, fontSize: "16px", color: PINGME_TEXT }}>
+                      {f.title}
+                    </Typography>
+                    <Typography sx={{ fontSize: "14px", color: PINGME_MUTED, lineHeight: 1.6 }}>
+                      {f.desc}
+                    </Typography>
                   </Box>
                 </motion.div>
               );
@@ -1200,342 +1418,164 @@ export function LandingPage({ onGetStarted, onSignIn }: LandingPageProps) {
       </Box>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          SECURITY & WORKSPACE HIGHLIGHTS
-          ═══════════════════════════════════════════════════════════════════════ */}
-      <Box
-        id="security"
-        sx={{
-          maxWidth: 1200,
-          mx: "auto",
-          px: { xs: 2, sm: 4 },
-          py: { xs: 6, md: 9 },
-        }}
-      >
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.15 }}
-          variants={fadeUp}
-        >
-          <Box
-            sx={{
-              p: { xs: 2.5, sm: 4, md: 5 },
-              borderRadius: "18px",
-              bgcolor: "#F8FAFC",
-              border: "1px solid #E2E8F0",
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", md: "1.1fr 0.9fr" },
-              gap: { xs: 3.5, md: 4.5 },
-              alignItems: "center",
-            }}
-          >
-            <Box>
-              <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.85, color: "#059669", mb: 1.5 }}>
-                <Shield size={16} />
-                <Typography sx={{ fontSize: "12px", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase" }}>
-                  Enterprise-Grade Isolation
-                </Typography>
-              </Box>
-              <Typography
-                sx={{
-                  fontSize: { xs: "1.5rem", sm: "1.9rem", md: "2.1rem" },
-                  fontWeight: 800,
-                  color: "#0F172A",
-                  letterSpacing: "-0.025em",
-                  lineHeight: 1.2,
-                  mb: 1.5,
-                }}
-              >
-                Your conversations stay private. Your teams stay organized.
-              </Typography>
-              <Typography sx={{ color: "#475569", fontSize: { xs: "14px", sm: "15px" }, lineHeight: 1.65, mb: 3 }}>
-                Each organization has isolated SignalR groups, role-based access policies, member management controls, custom themes, and secure OTP password recovery backed by Redis.
-              </Typography>
-
-              <Box
-                sx={{
-                  display: "grid",
-                  gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" },
-                  gap: 1.5,
-                }}
-              >
-                {[
-                  { icon: Bell, text: "Redis Pub/Sub Notifications" },
-                  { icon: FileText, text: "25 MB Attachments" },
-                  { icon: Palette, text: "Custom Workspace Themes" },
-                  { icon: Users, text: "Owner, Admin & Member Roles" },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Box key={item.text} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                      <Icon size={15} color="#2563EB" />
-                      <Typography sx={{ fontSize: "13.5px", fontWeight: 600, color: "#1E293B" }}>
-                        {item.text}
-                      </Typography>
-                    </Box>
-                  );
-                })}
-              </Box>
-            </Box>
-
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
-              {[
-                { label: "Authentication", value: "JWT Bearer + Google OAuth 2.0" },
-                { label: "Encryption Engine", value: "Libsodium Client-Side Keys" },
-                { label: "Realtime Transport", value: "SignalR WebSockets + Redis" },
-                { label: "Calling Infrastructure", value: "WebRTC + Metered TURN" },
-              ].map((spec) => (
-                <Box
-                  key={spec.label}
-                  sx={{
-                    p: 2,
-                    borderRadius: "12px",
-                    bgcolor: "#FFFFFF",
-                    border: "1px solid #E2E8F0",
-                    display: "flex",
-                    flexDirection: { xs: "column", sm: "row" },
-                    justifyContent: "space-between",
-                    alignItems: { xs: "flex-start", sm: "center" },
-                    gap: { xs: 0.4, sm: 2 },
-                  }}
-                >
-                  <Typography sx={{ fontSize: "12.5px", color: "#64748B", fontWeight: 600 }}>
-                    {spec.label}
-                  </Typography>
-                  <Typography
-                    sx={{
-                      fontSize: "13px",
-                      color: "#0F172A",
-                      fontWeight: 700,
-                      textAlign: { xs: "left", sm: "right" },
-                    }}
-                  >
-                    {spec.value}
-                  </Typography>
-                </Box>
-              ))}
-            </Box>
-          </Box>
-        </motion.div>
-      </Box>
-
-      {/* ═══════════════════════════════════════════════════════════════════════
-          HOW IT WORKS / ONBOARDING WORKFLOW
+          3-STEP WORKFLOW
           ═══════════════════════════════════════════════════════════════════════ */}
       <Box
         id="workflow"
         sx={{
-          bgcolor: "#F8FAFC",
-          borderTop: "1px solid #E2E8F0",
-          borderBottom: "1px solid #E2E8F0",
+          maxWidth: 1180,
+          mx: "auto",
+          px: { xs: 2, sm: 4 },
           py: { xs: 6, md: 9 },
         }}
       >
-        <Box sx={{ maxWidth: 1200, mx: "auto", px: { xs: 2, sm: 4 } }}>
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            variants={fadeUp}
-          >
-            <Box sx={{ textAlign: "center", maxWidth: 620, mx: "auto", mb: { xs: 4, md: 5 } }}>
-              <Typography
-                sx={{
-                  fontSize: "12px",
-                  fontWeight: 800,
-                  letterSpacing: "0.1em",
-                  color: "#2563EB",
-                  textTransform: "uppercase",
-                  mb: 1,
-                }}
-              >
-                Get Live in Under a Minute
-              </Typography>
-              <Typography
-                sx={{
-                  fontSize: { xs: "1.6rem", sm: "2rem", md: "2.25rem" },
-                  fontWeight: 800,
-                  color: "#0F172A",
-                  letterSpacing: "-0.025em",
-                  lineHeight: 1.2,
-                }}
-              >
-                From sign in to your team workspace in 3 steps
-              </Typography>
-            </Box>
-          </motion.div>
+        <Box sx={{ textAlign: "center", maxWidth: 620, mx: "auto", mb: { xs: 4, md: 5 } }}>
+          <Typography sx={{ fontWeight: 900, fontSize: { xs: "1.65rem", sm: "2.15rem" }, color: PINGME_TEXT, letterSpacing: "-0.025em", mb: 1 }}>
+            Ready in minutes
+          </Typography>
+          <Typography sx={{ fontSize: { xs: "14.5px", sm: "15.5px" }, color: PINGME_MUTED }}>
+            Existing teammates jump straight in. New teams set up in seconds.
+          </Typography>
+        </Box>
 
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" },
-              gap: 2.5,
-            }}
-          >
-            {WORKFLOW_STEPS.map((w, idx) => {
-              const Icon = w.icon;
-              return (
-                <motion.div
-                  key={w.step}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={{ once: true, amount: 0.15 }}
-                  custom={idx * 0.08}
-                  variants={fadeUp}
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" }, gap: 2.5 }}>
+          {[
+            {
+              step: "01",
+              title: "Click Get Started to Sign In",
+              desc: "Sign in with Email or Google SSO, or switch to Create Account if you're new to PingMe.",
+              icon: Users,
+            },
+            {
+              step: "02",
+              title: "Join or Create a Workspace",
+              desc: "Returning members enter their workspace immediately. New users enter an invite code or create an org.",
+              icon: Layers,
+            },
+            {
+              step: "03",
+              title: "Chat, Call & Ship Together",
+              desc: "Collaborate across encrypted channels, HD video calls, Excalidraw boards, and support tickets.",
+              icon: Zap,
+            },
+          ].map((s, idx) => {
+            const Icon = s.icon;
+            return (
+              <motion.div
+                key={s.step}
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.15 }}
+                custom={idx * 0.08}
+                variants={fadeUp}
+              >
+                <Box
+                  sx={{
+                    height: "100%",
+                    p: 3,
+                    borderRadius: "10px",
+                    bgcolor: "#FFFFFF",
+                    border: `1px solid ${PINGME_BORDER}`,
+                  }}
                 >
-                  <Box
-                    sx={{
-                      height: "100%",
-                      p: { xs: 2.5, sm: 3 },
-                      borderRadius: "14px",
-                      bgcolor: "#FFFFFF",
-                      border: "1px solid #E2E8F0",
-                    }}
-                  >
-                    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-                      <Typography sx={{ fontSize: "22px", fontWeight: 900, color: "#2563EB" }}>
-                        {w.step}
-                      </Typography>
-                      <Box
-                        sx={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: "10px",
-                          bgcolor: "#EFF6FF",
-                          border: "1px solid #DBEAFE",
-                          color: "#2563EB",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Icon size={18} />
-                      </Box>
+                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+                    <Typography sx={{ fontWeight: 900, fontSize: "22px", color: PINGME_ACCENT }}>
+                      {s.step}
+                    </Typography>
+                    <Box sx={{ color: PINGME_ACCENT }}>
+                      <Icon size={20} />
                     </Box>
-                    <Typography sx={{ fontWeight: 700, fontSize: "16px", color: "#0F172A", mb: 0.75 }}>
-                      {w.title}
-                    </Typography>
-                    <Typography sx={{ fontSize: "14px", color: "#475569", lineHeight: 1.6 }}>
-                      {w.desc}
-                    </Typography>
                   </Box>
-                </motion.div>
-              );
-            })}
-          </Box>
+                  <Typography sx={{ fontWeight: 800, fontSize: "16px", color: PINGME_TEXT, mb: 0.75 }}>
+                    {s.title}
+                  </Typography>
+                  <Typography sx={{ fontSize: "14px", color: PINGME_MUTED, lineHeight: 1.6 }}>
+                    {s.desc}
+                  </Typography>
+                </Box>
+              </motion.div>
+            );
+          })}
         </Box>
       </Box>
 
       {/* ═══════════════════════════════════════════════════════════════════════
-          FINAL CTA & FOOTER (FLAT WHITE CARD)
+          SOLID NAVY CTA BAND + WHITE FOOTER
           ═══════════════════════════════════════════════════════════════════════ */}
       <Box
         sx={{
-          maxWidth: 1200,
-          mx: "auto",
+          bgcolor: PINGME_DARK,
+          color: "#FFFFFF",
+          py: { xs: 6, md: 8 },
           px: { xs: 2, sm: 4 },
-          pt: { xs: 6, md: 8 },
-          pb: 5,
+          textAlign: "center",
         }}
       >
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, amount: 0.2 }}
-          variants={fadeUp}
-        >
-          <Box
+        <Box sx={{ maxWidth: 740, mx: "auto" }}>
+          <Typography
             sx={{
-              p: { xs: 3, sm: 5, md: 6 },
-              borderRadius: "18px",
-              bgcolor: "#F8FAFC",
-              border: "1px solid #E2E8F0",
-              textAlign: "center",
+              fontWeight: 900,
+              fontSize: { xs: "1.8rem", sm: "2.5rem" },
+              letterSpacing: "-0.03em",
+              lineHeight: 1.15,
+              mb: 2.5,
             }}
           >
-            <Typography
+            See all you can accomplish in PingMe
+          </Typography>
+          <Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, justifyContent: "center", gap: 1.5 }}>
+            <Button
+              variant="contained"
+              onClick={onGetStarted}
               sx={{
-                fontSize: { xs: "1.6rem", sm: "2.1rem", md: "2.35rem" },
-                fontWeight: 900,
-                letterSpacing: "-0.03em",
-                color: "#0F172A",
-                mb: 1.25,
-                lineHeight: 1.15,
+                bgcolor: "#FFFFFF",
+                color: PINGME_DARK,
+                fontWeight: 800,
+                fontSize: "13.5px",
+                letterSpacing: "0.05em",
+                px: 3.75,
+                py: 1.5,
+                borderRadius: "6px",
+                boxShadow: "none",
+                "&:hover": { bgcolor: "#F1F5F9", boxShadow: "none" },
               }}
             >
-              Bring your team into PingMe today.
-            </Typography>
-            <Typography
+              GET STARTED
+            </Button>
+            <Button
+              variant="outlined"
+              onClick={onSignIn}
               sx={{
-                color: "#475569",
-                fontSize: { xs: "14.5px", sm: "15.5px" },
-                maxWidth: 540,
-                mx: "auto",
-                mb: 3.5,
-                lineHeight: 1.6,
+                color: "#FFFFFF",
+                borderColor: "#475569",
+                fontWeight: 800,
+                fontSize: "13.5px",
+                letterSpacing: "0.05em",
+                px: 3.5,
+                py: 1.5,
+                borderRadius: "6px",
+                "&:hover": { borderColor: "#FFFFFF", bgcolor: "#1E293B" },
               }}
             >
-              Sign in to jump straight back into your active workspace, or create an account to launch or join a team.
-            </Typography>
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: { xs: "column", sm: "row" },
-                justifyContent: "center",
-                gap: 1.5,
-              }}
-            >
-              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                <Button
-                  variant="contained"
-                  size="large"
-                  fullWidth
-                  onClick={onGetStarted}
-                  endIcon={<ArrowRight size={17} />}
-                  sx={{
-                    bgcolor: "#0F172A",
-                    color: "#FFFFFF",
-                    fontWeight: 700,
-                    fontSize: "15px",
-                    textTransform: "none",
-                    px: 3.5,
-                    py: 1.35,
-                    borderRadius: "10px",
-                    boxShadow: "none",
-                    "&:hover": { bgcolor: "#1E293B" },
-                  }}
-                >
-                  Get Started
-                </Button>
-              </motion.div>
-              <Button
-                variant="outlined"
-                size="large"
-                onClick={onSignIn}
-                sx={{
-                  color: "#0F172A",
-                  borderColor: "#CBD5E1",
-                  bgcolor: "#FFFFFF",
-                  fontWeight: 700,
-                  fontSize: "15px",
-                  textTransform: "none",
-                  px: 3,
-                  py: 1.35,
-                  borderRadius: "10px",
-                  "&:hover": { borderColor: "#94A3B8", bgcolor: "#F1F5F9" },
-                }}
-              >
-                Sign In
-              </Button>
-            </Box>
+              SIGN IN
+            </Button>
           </Box>
-        </motion.div>
+        </Box>
+      </Box>
 
+      <Box
+        component="footer"
+        sx={{
+          bgcolor: "#FFFFFF",
+          borderTop: `1px solid ${PINGME_BORDER}`,
+          py: 3,
+          px: { xs: 2, sm: 4 },
+        }}
+      >
         <Box
           sx={{
-            mt: 5,
-            pt: 3,
-            borderTop: "1px solid #E2E8F0",
+            maxWidth: 1240,
+            mx: "auto",
             display: "flex",
             flexDirection: { xs: "column", sm: "row" },
             justifyContent: "space-between",
