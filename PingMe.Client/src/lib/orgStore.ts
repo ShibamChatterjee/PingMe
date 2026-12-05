@@ -94,7 +94,7 @@ export function buildFullOrganization(
     email: m.email || `${m.username.toLowerCase()}@workspace.io`,
     role: m.role,
     avatarUrl: m.avatarUrl,
-    status: "online",
+    status: "offline",
     department: m.department || "General",
     title: m.title || m.role,
     joinedAt: m.joinedAt,

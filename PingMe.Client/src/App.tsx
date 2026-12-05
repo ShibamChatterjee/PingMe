@@ -825,6 +825,10 @@ export default function App() {
               {selectedProfileMember && activeOrg && (
                 <MemberProfilePanel
                   member={selectedProfileMember}
+                  isOnline={
+                    selectedProfileMember.userId === auth.userId ||
+                    chat.onlineUsers.has(selectedProfileMember.userId)
+                  }
                   myUserId={auth.userId}
                   myRole={currentRole}
                   orgOwnerId={activeOrg.ownerId}

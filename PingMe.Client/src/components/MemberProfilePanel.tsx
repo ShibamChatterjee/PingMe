@@ -38,6 +38,7 @@ import { api } from "../lib/api";
 
 interface Props {
   member: OrgMember;
+  isOnline?: boolean;
   myUserId: string;
   myRole: string;
   orgOwnerId: string;
@@ -54,6 +55,7 @@ interface Props {
 
 export function MemberProfilePanel({
   member,
+  isOnline,
   myUserId,
   myRole,
   groups,
@@ -171,7 +173,7 @@ export function MemberProfilePanel({
                 width: 15,
                 height: 15,
                 borderRadius: "50%",
-                bgcolor: member.status === "online" ? "#22c55e" : member.status === "away" ? "#eab308" : "#94a3b8",
+                bgcolor: (isOnline ?? member.status === "online") ? "#22c55e" : member.status === "away" ? "#eab308" : "#94a3b8",
                 border: "2.5px solid var(--theme-card, #fff)",
               }}
             />

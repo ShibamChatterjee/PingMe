@@ -483,7 +483,7 @@ export function OrgLeftNav({
                 .map((m) => {
                   const matchingDm = directChats.find((d) => d.otherUserId === m.userId);
                   const isSelected = activeView === "chat" && activeChat?.kind === "dm" && (activeChat.chat.otherUserId === m.userId || activeChat.chat.otherUsername === m.username);
-                  const isOnline = m.status === "online" || onlineUsers.has(m.userId);
+                  const isOnline = onlineUsers.has(m.userId);
                   const unread = (matchingDm ? unreadCounts[matchingDm.id] : 0) || unreadCounts[m.userId] || 0;
 
                   return (
