@@ -54,17 +54,29 @@ export function ChatHeader({
   const otherMember = members.find((m) => m.userId?.toLowerCase() === otherUserId?.toLowerCase());
   const otherAvatarUrl = otherMember?.avatarUrl || (!isGroup ? (chat as import("../lib/api").DirectChat).otherAvatarUrl : undefined);
 
-  const description = isGroup
-    ? (chat as import("../lib/api").Group).description || "Workspace team group"
-    : "Direct message";
-
   const groupMembers = isGroup
     ? (chat as import("../lib/api").Group).members || []
     : [];
 
+  const isIdOnline = (uid?: string) => {
+    if (!uid) return false;
+    if (onlineUsers.has(uid)) return true;
+    const lower = uid.toLowerCase();
+    for (const id of onlineUsers) {
+      if (id.toLowerCase() === lower) return true;
+    }
+    return false;
+  };
+
   const hasOnline = isGroup
-    ? groupMembers.some((m) => onlineUsers.has(m.userId))
-    : onlineUsers.has(otherUserId);
+    ? groupMembers.some((m) => isIdOnline(m.userId))
+    : isIdOnline(otherUserId) || isIdOnline(otherMember?.userId);
+
+  const description = isGroup
+    ? (chat as import("../lib/api").Group).description || "Workspace team group"
+    : hasOnline
+      ? "Direct message · Online"
+      : "Direct message · Offline";
 
   const isTyping = typingUserIds.length > 0;
   const isConnecting = connStatus !== "connected";
@@ -139,11 +151,12 @@ export function ChatHeader({
                   position: "absolute",
                   bottom: -1,
                   right: -1,
-                  width: 8,
-                  height: 8,
+                  width: 9,
+                  height: 9,
                   borderRadius: "50%",
-                  border: "1.5px solid var(--theme-card)",
-                  bgcolor: hasOnline ? "success.main" : "text.disabled",
+                  border: "1.5px solid",
+                  borderColor: "background.paper",
+                  bgcolor: hasOnline ? "#22c55e" : "#94a3b8",
                 }}
               />
             </Box>
