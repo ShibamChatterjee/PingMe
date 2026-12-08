@@ -145,14 +145,109 @@ public class ChatHub : Hub
     {
         var userId = Context.User!.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-        // Security: validate org membership
-        if (!await _orgMemberRepo.IsMemberAsync(orgId, userId))
+        var (allowed, reason) = await ValidateChatAccessAsync(orgId, chatId, chatType, userId);
+        if (!allowed)
         {
-            await Clients.Caller.SendAsync("Error", "Not a member of this organization.");
+            await Clients.Caller.SendAsync("Error", reason);
             return;
         }
 
-        // Security: validate access to this specific chat
+        await Groups.AddToGroupAsync(Context.ConnectionId, SignalRGroupName(orgId, chatId));
+    }
+
+    public async Task LeaveChat(string orgId, string chatId)
+    {
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, SignalRGroupName(orgId, chatId));
+    }
+
+    /// <summary>
+    /// Batch-updates chat group memberships for SharedHubConnection.
+    /// Group keys have the form "{orgId}:{chatId}:{chatType}".
+    /// Returns any group keys whose join was denied so the client does not retry them.
+    /// </summary>
+    public async Task<List<string>> UpdateGroups(string[] join, string[] leave)
+    {
+        var userId = Context.User!.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        var denied = new List<string>();
+
+        if (leave is not null)
+        {
+            foreach (var key in leave)
+            {
+                var parts = key.Split(':');
+                if (parts.Length >= 2)
+                {
+                    await Groups.RemoveFromGroupAsync(
+                        Context.ConnectionId,
+                        SignalRGroupName(parts[0], parts[1]));
+                }
+            }
+        }
+
+        if (join is not null)
+        {
+            foreach (var key in join)
+            {
+                var parts = key.Split(':');
+                if (parts.Length < 2)
+                {
+                    denied.Add(key);
+                    continue;
+                }
+
+                var orgId = parts[0];
+                var chatId = parts[1];
+                var chatType = parts.Length >= 3 ? parts[2] : "dm";
+
+                var (allowed, _) = await ValidateChatAccessAsync(orgId, chatId, chatType, userId);
+                if (!allowed)
+                {
+                    denied.Add(key);
+                    continue;
+                }
+
+                await Groups.AddToGroupAsync(
+                    Context.ConnectionId,
+                    SignalRGroupName(orgId, chatId));
+            }
+        }
+
+        return denied;
+    }
+
+    /// <summary>Fast health-check endpoint used by SharedHubConnection on tab resume/online events.</summary>
+    public Task Ping() => Task.CompletedTask;
+
+    /// <summary>Returns currently online user IDs for newly attached follower tabs.</summary>
+    public Task<List<string>> GetOnlineUsers() => _presenceService.GetOnlineUsersAsync();
+
+    /// <summary>Returns any active call session for this user so newly attached tabs stay synchronized.</summary>
+    public Task<object?> GetActiveCallState()
+    {
+        var userId = Context.UserIdentifier;
+        if (string.IsNullOrEmpty(userId) || !_activeUserCalls.TryGetValue(userId, out var activeCall))
+            return Task.FromResult<object?>(null);
+
+        object payload = new
+        {
+            Status = activeCall.Status,
+            RemoteUserId = activeCall.OtherUserId,
+            ChatId = activeCall.ChatId,
+            CallType = activeCall.CallType,
+            StartedAtMs = activeCall.StartedAtMs,
+        };
+        return Task.FromResult<object?>(payload);
+    }
+
+    private async Task<(bool Allowed, string? Reason)> ValidateChatAccessAsync(
+        string orgId,
+        string chatId,
+        string chatType,
+        string userId)
+    {
+        if (!await _orgMemberRepo.IsMemberAsync(orgId, userId))
+            return (false, "Not a member of this organization.");
+
         bool hasAccess;
         if (chatType == "group")
             hasAccess = await _groupService.IsGroupMemberAsync(chatId, userId);
@@ -162,15 +257,7 @@ public class ChatHub : Hub
             hasAccess = chat is not null;
         }
 
-        if (!hasAccess)
-        {
-            await Clients.Caller.SendAsync("Error", "Access denied to this chat.");
-            return;
-        }
-
-        // Scoped group name prevents cross-org message leakage
-        var groupName = SignalRGroupName(orgId, chatId);
-        await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
+        return hasAccess ? (true, null) : (false, "Access denied to this chat.");
     }
 
     /// <summary>

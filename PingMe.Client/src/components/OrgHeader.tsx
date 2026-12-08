@@ -36,6 +36,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import type { ThemeKey } from "../theme";
 import type { FullOrganization } from "../lib/orgStore";
+import type { DirectChat } from "../lib/api";
 import type { ConnStatus } from "../lib/hub";
 import { Avatar as CustomAvatar } from "./Avatar";
 
@@ -52,6 +53,7 @@ interface Props {
   connStatus: ConnStatus;
   themeKey: ThemeKey;
   unreadCounts?: Record<string, number>;
+  directChats?: DirectChat[];
   onSelectTheme: (key: ThemeKey) => void;
   onSwitchOrg: (org: FullOrganization) => void;
   onCreateOrg: () => void;
@@ -75,6 +77,7 @@ export function OrgHeader({
   username,
   themeKey,
   unreadCounts = {},
+  directChats = [],
   onSelectTheme,
   onSwitchOrg,
   onCreateOrg,
@@ -102,31 +105,59 @@ export function OrgHeader({
 
   // Calculate unread items
   const unreadItems = useMemo(() => {
-    const items: Array<{ id: string; name: string; count: number; type: "channel" | "dm"; data?: any }> = [];
+    const items: Array<{ id: string; chatId: string; name: string; count: number; type: "channel" | "dm"; data?: any }> = [];
+    const seenDmChatIds = new Set<string>();
 
     // Check channels
     for (const g of org.groups) {
       const count = unreadCounts[g.id] || 0;
       if (count > 0) {
-        items.push({ id: g.id, name: `#${g.name}`, count, type: "channel", data: g });
+        items.push({ id: g.id, chatId: g.id, name: `#${g.name}`, count, type: "channel", data: g });
       }
     }
 
-    // Check DMs
+    // Check DMs (unreadCounts is keyed by DirectChat.id / conversationId)
     for (const m of org.members) {
       if (m.userId === myUserId) continue;
-      const count = unreadCounts[m.userId] || 0;
+      const matchingDm = directChats.find(
+        (d) => d.otherUserId.toLowerCase() === m.userId.toLowerCase(),
+      );
+      if (matchingDm) seenDmChatIds.add(matchingDm.id);
+      const count = (matchingDm ? unreadCounts[matchingDm.id] : 0) || unreadCounts[m.userId] || 0;
       if (count > 0) {
-        items.push({ id: m.userId, name: m.username, count, type: "dm", data: m });
+        items.push({
+          id: m.userId,
+          chatId: matchingDm?.id || m.userId,
+          name: m.username,
+          count,
+          type: "dm",
+          data: m,
+        });
+      }
+    }
+
+    // Fallback for any DM whose member isn't in org.members
+    for (const d of directChats) {
+      if (seenDmChatIds.has(d.id)) continue;
+      const count = unreadCounts[d.id] || 0;
+      if (count > 0) {
+        items.push({
+          id: d.otherUserId,
+          chatId: d.id,
+          name: d.otherUsername,
+          count,
+          type: "dm",
+          data: { avatarUrl: d.otherAvatarUrl },
+        });
       }
     }
 
     return items;
-  }, [unreadCounts, org.groups, org.members, myUserId]);
+  }, [unreadCounts, org.groups, org.members, directChats, myUserId]);
 
   const totalUnreadCount = useMemo(() => {
-    return Object.values(unreadCounts).reduce((acc, count) => acc + (count || 0), 0);
-  }, [unreadCounts]);
+    return unreadItems.reduce((acc, item) => acc + item.count, 0);
+  }, [unreadItems]);
 
   // Search Results
   const searchResults = useMemo(() => {
@@ -278,9 +309,6 @@ export function OrgHeader({
                   <Typography variant="body2" sx={{ fontWeight: isSelected ? 800 : 600 }}>
                     {o.name}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {o.members.length} members
-                  </Typography>
                 </div>
               </Box>
               {isSelected && <CheckIcon sx={{ fontSize: 16, color: "primary.main" }} />}
@@ -348,6 +376,7 @@ export function OrgHeader({
                   boxShadow: "0 10px 30px rgba(0,0,0,0.12)",
                   bgcolor: "background.paper",
                   p: 1,
+                  overflow: "hidden",
                 }}
               >
                 <MenuList dense disablePadding>

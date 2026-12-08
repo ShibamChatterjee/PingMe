@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Box,
   Typography,
@@ -15,12 +15,12 @@ import {
   Chip,
   Alert,
   CircularProgress,
-  Divider,
+  Drawer,
+  IconButton,
 } from "@mui/material";
 import TagIcon from "@mui/icons-material/Tag";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
+import CloseIcon from "@mui/icons-material/Close";
 import type { FullOrganization, OrgMember } from "../lib/orgStore";
 import { Avatar as CustomAvatar } from "./Avatar";
 import { RoleBadge } from "./RoleBadge";
@@ -29,9 +29,10 @@ const TextFieldAny = TextField as any;
 const AutocompleteAny = Autocomplete as any;
 
 interface Props {
+  open: boolean;
   org: FullOrganization;
   myUserId: string;
-  onBack: () => void;
+  onClose: () => void;
   onCreateGroup: (group: {
     name: string;
     description: string;
@@ -43,9 +44,10 @@ interface Props {
 }
 
 export function CreateChannelView({
+  open,
   org,
   myUserId,
-  onBack,
+  onClose,
   onCreateGroup,
   onChannelCreated,
 }: Props) {
@@ -68,6 +70,20 @@ export function CreateChannelView({
   const [selectedMembers, setSelectedMembers] = useState<OrgMember[]>(() => {
     return creatorMember ? [creatorMember] : [];
   });
+
+  // Reset form cleanly whenever the panel opens
+  useEffect(() => {
+    if (open) {
+      setName("");
+      setDescription("");
+      setIsPrivate(false);
+      setMemberSelectionType("all");
+      setGroupManagerId(myUserId);
+      setSelectedMembers(creatorMember ? [creatorMember] : []);
+      setLoading(false);
+      setError(null);
+    }
+  }, [open, myUserId, creatorMember]);
 
   const formattedName = useMemo(() => {
     return name.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-_]/g, "");
@@ -105,358 +121,413 @@ export function CreateChannelView({
       if (onChannelCreated) {
         onChannelCreated(res);
       } else {
-        onBack();
+        onClose();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create channel");
+      setError(err instanceof Error ? err.message : "Failed to create channel.");
       setLoading(false);
     }
   };
 
   return (
-    <Box
-      sx={{
-        flexGrow: 1,
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        bgcolor: "background.default",
-        overflowY: "auto",
-        p: { xs: 3, md: 5 },
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={() => {
+        if (!loading) onClose();
+      }}
+      slotProps={{
+        paper: {
+          sx: {
+            width: { xs: "100%", sm: 500, md: 560 },
+            maxWidth: "100vw",
+            display: "flex",
+            flexDirection: "column",
+            bgcolor: "background.paper",
+            borderLeft: "1px solid",
+            borderColor: "divider",
+            boxShadow: "-12px 0 32px rgba(0,0,0,0.08)",
+          },
+        },
       }}
     >
-      <Box sx={{ maxWidth: 880, width: "100%", display: "flex", flexDirection: "column", gap: 3.5 }}>
-        {/* Flat Header (Exact Match to Workspace Settings) */}
-        <Box sx={{ pb: 3, borderBottom: "1px solid", borderColor: "divider" }}>
-          <Button
-            variant="text"
-            size="small"
-            startIcon={<ArrowBackIcon sx={{ fontSize: 15 }} />}
-            onClick={onBack}
-            sx={{ fontWeight: 700, textTransform: "none", color: "text.secondary", mb: 1, p: 0 }}
+      {/* Panel Header */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          px: 3,
+          py: 2,
+          borderBottom: "1px solid",
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          flexShrink: 0,
+        }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
+          <Box
+            sx={{
+              width: 34,
+              height: 34,
+              borderRadius: "9px",
+              bgcolor: "action.hover",
+              border: "1px solid",
+              borderColor: "divider",
+              color: isPrivate ? "warning.main" : "primary.main",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
           >
-            Back to Overview
-          </Button>
-
-          <Box sx={{ maxWidth: 640 }}>
-            <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: "-0.02em", color: "text.primary", mt: 0.5, fontSize: { xs: "1.6rem", md: "2rem" } }}>
+            {isPrivate ? <LockOutlinedIcon sx={{ fontSize: 18 }} /> : <TagIcon sx={{ fontSize: 18 }} />}
+          </Box>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 800, fontSize: "15.5px", lineHeight: 1.2 }}>
               Create a channel
             </Typography>
-
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.6, fontSize: "13.5px" }}>
-              Channels are spaces for team communication around a specific topic, department, or project.
+            <Typography variant="caption" color="text.secondary" sx={{ fontSize: "12px", display: "block" }}>
+              Communication around a specific topic, department, or project.
             </Typography>
           </Box>
         </Box>
 
-        {/* Flat Form Content Area */}
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 3, maxWidth: 760 }}>
-          {error && <Alert severity="error" sx={{ borderRadius: "8px" }}>{error}</Alert>}
+        <IconButton
+          size="small"
+          onClick={onClose}
+          disabled={loading}
+          sx={{ color: "text.secondary", ml: 1 }}
+        >
+          <CloseIcon sx={{ fontSize: 19 }} />
+        </IconButton>
+      </Box>
 
-          <form id="create-channel-form" onSubmit={handleSubmit}>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-              {/* Row 1: Channel Name & Channel Manager (2 Columns) */}
-              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 2.5 }}>
-                {/* Column 1: Channel Name */}
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13.5px", color: "text.primary" }}>
-                      Channel Name <Typography component="span" color="error.main">*</Typography>
+      {error && (
+        <Alert severity="error" onClose={() => setError(null)} sx={{ borderRadius: 0 }}>
+          {error}
+        </Alert>
+      )}
+
+      {/* Scrollable Panel Form Body */}
+      <Box
+        component="form"
+        id="create-channel-panel-form"
+        onSubmit={handleSubmit}
+        sx={{
+          flexGrow: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          p: 3,
+          display: "flex",
+          flexDirection: "column",
+          gap: 2.5,
+        }}
+      >
+        {/* Channel Name */}
+        <Box>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 0.75 }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary" }}>
+              Channel Name *
+            </Typography>
+            {formattedName && (
+              <Typography variant="caption" sx={{ fontWeight: 700, color: "primary.main", fontSize: "11.5px" }}>
+                Preview: #{formattedName}
+              </Typography>
+            )}
+          </Box>
+          <TextFieldAny
+            placeholder="e.g. plan-launch, frontend-team"
+            value={name}
+            onChange={(e: any) => setName(e.target.value)}
+            disabled={loading}
+            autoFocus
+            required
+            fullWidth
+            size="small"
+            InputProps={{
+              startAdornment: (
+                <TagIcon sx={{ fontSize: 17, color: "text.secondary", mr: 0.75 }} />
+              ),
+              sx: { borderRadius: "9px", fontWeight: 600, fontSize: "14px" },
+            }}
+          />
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5, fontSize: "11.5px" }}>
+            Channels use lowercase letters, numbers, and hyphens.
+          </Typography>
+        </Box>
+
+        {/* Channel Manager */}
+        <Box>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.75 }}>
+            Channel Manager
+          </Typography>
+          <FormControl fullWidth size="small">
+            <Select
+              value={groupManagerId}
+              onChange={(e) => setGroupManagerId(e.target.value)}
+              disabled={loading}
+              sx={{ borderRadius: "9px", fontSize: "13px", fontWeight: 600 }}
+            >
+              {eligibleMembers.map((m) => (
+                <MenuItem key={m.userId} value={m.userId}>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, width: "100%" }}>
+                    <CustomAvatar name={m.username} src={m.avatarUrl} size={22} />
+                    <Typography variant="body2" sx={{ fontWeight: 600, flexGrow: 1, fontSize: "13px" }} noWrap>
+                      {m.username} {m.userId === myUserId && "(You)"}
                     </Typography>
-                    {formattedName && (
-                      <Typography variant="caption" sx={{ fontWeight: 700, color: "primary.main", fontSize: "12px" }}>
-                        Preview: #{formattedName}
-                      </Typography>
-                    )}
+                    <RoleBadge role={m.role} />
                   </Box>
-                  <TextFieldAny
-                    placeholder="e.g. plan-launch, frontend-team"
-                    value={name}
-                    onChange={(e: any) => setName(e.target.value)}
-                    disabled={loading}
-                    autoFocus
-                    required
-                    fullWidth
-                    InputProps={{
-                      startAdornment: (
-                        <TagIcon sx={{ fontSize: 18, color: "text.secondary", mr: 0.75 }} />
-                      ),
-                      sx: { borderRadius: "8px" },
-                    }}
-                  />
-                  <Typography variant="caption" color="text.secondary">
-                    Channels are lowercase with hyphens.
-                  </Typography>
-                </Box>
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Box>
 
-                {/* Column 2: Channel Manager */}
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13.5px", color: "text.primary" }}>
-                    Channel Manager
-                  </Typography>
-                  <FormControl fullWidth>
-                    <Select
-                      value={groupManagerId}
-                      onChange={(e) => setGroupManagerId(e.target.value)}
-                      sx={{ borderRadius: "8px" }}
-                    >
-                      {eligibleMembers.map((m) => (
-                        <MenuItem key={m.userId} value={m.userId}>
-                          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, width: "100%" }}>
-                            <CustomAvatar name={m.username} src={m.avatarUrl} size={22} />
-                            <Typography variant="body2" sx={{ fontWeight: 600, flexGrow: 1, fontSize: "13.5px" }} noWrap>
-                              {m.username} {m.userId === myUserId && "(You)"}
-                            </Typography>
-                            <RoleBadge role={m.role} />
-                          </Box>
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-                  <Typography variant="caption" color="text.secondary">
-                    Assign the moderator for this channel.
-                  </Typography>
-                </Box>
-              </Box>
+        {/* Description */}
+        <Box>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.75 }}>
+            Description <Typography component="span" sx={{ color: "text.secondary", fontWeight: 400, fontSize: "11.5px" }}>(optional)</Typography>
+          </Typography>
+          <TextFieldAny
+            placeholder="What's this channel about? e.g. Daily standups"
+            value={description}
+            onChange={(e: any) => setDescription(e.target.value)}
+            disabled={loading}
+            fullWidth
+            multiline
+            minRows={3}
+            sx={{
+              "& .MuiOutlinedInput-root": {
+                borderRadius: "9px",
+                fontSize: "13.5px",
+                lineHeight: 1.6,
+              },
+            }}
+          />
+        </Box>
 
-              {/* Row 2: Description & Visibility (2 Columns) */}
-              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 2.5, alignItems: "start" }}>
-                {/* Column 1: Description */}
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13.5px", color: "text.primary" }}>
-                    Description <Typography component="span" sx={{ color: "text.secondary", fontWeight: 400 }}>(optional)</Typography>
-                  </Typography>
-                  <TextFieldAny
-                    placeholder="What's this channel about? e.g. Daily standups"
-                    value={description}
-                    onChange={(e: any) => setDescription(e.target.value)}
-                    disabled={loading}
-                    fullWidth
-                    multiline
-                    rows={2.5}
-                    InputProps={{
-                      sx: { borderRadius: "8px" },
-                    }}
-                  />
-                </Box>
-
-                {/* Column 2: Visibility Toggle Card */}
-                <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13.5px", color: "text.primary" }}>
-                    Visibility & Privacy
-                  </Typography>
-                  <Box
-                    sx={{
-                      p: 2,
-                      borderRadius: "8px",
-                      bgcolor: "action.hover",
-                      border: "1px solid",
-                      borderColor: isPrivate ? "warning.main" : "divider",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 2,
-                      minHeight: 82,
-                    }}
-                  >
-                    <Box sx={{ maxWidth: 280 }}>
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 0.25 }}>
-                        {isPrivate ? (
-                          <LockOutlinedIcon sx={{ fontSize: 18, color: "warning.main" }} />
-                        ) : (
-                          <TagIcon sx={{ fontSize: 18, color: "text.primary" }} />
-                        )}
-                        <Typography variant="subtitle2" sx={{ fontWeight: 800, color: isPrivate ? "warning.dark" : "text.primary", fontSize: "13.5px" }}>
-                          {isPrivate ? "Private Channel" : "Public Channel"}
-                        </Typography>
-                      </Box>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: "block", lineHeight: 1.4 }}>
-                        {isPrivate
-                          ? "Only invited teammates can access or view this channel."
-                          : "Any member of your workspace can view and join."}
-                      </Typography>
-                    </Box>
-
-                    <Switch
-                      checked={isPrivate}
-                      onChange={(e) => setIsPrivate(e.target.checked)}
-                      color="warning"
-                    />
-                  </Box>
-                </Box>
-              </Box>
-
-              {/* Row 3: Channel Access & Membership (2 Columns Side-by-Side) */}
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: "13.5px", color: "text.primary" }}>
-                  Channel Access & Membership
+        {/* Visibility & Privacy */}
+        <Box>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.75 }}>
+            Visibility & Privacy
+          </Typography>
+          <Box
+            sx={{
+              p: 2,
+              borderRadius: "9px",
+              bgcolor: "background.default",
+              border: "1px solid",
+              borderColor: isPrivate ? "warning.main" : "divider",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 2,
+            }}
+          >
+            <Box>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 0.25 }}>
+                {isPrivate ? (
+                  <LockOutlinedIcon sx={{ fontSize: 17, color: "warning.main" }} />
+                ) : (
+                  <TagIcon sx={{ fontSize: 17, color: "text.primary" }} />
+                )}
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: isPrivate ? "warning.dark" : "text.primary", fontSize: "13.5px" }}>
+                  {isPrivate ? "Private Channel" : "Public Channel"}
                 </Typography>
-                <RadioGroup
-                  value={memberSelectionType}
-                  onChange={(e) => setMemberSelectionType(e.target.value as "all" | "custom")}
-                  sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 2 }}
-                >
-                  <Box
-                    sx={{
-                      px: 2,
-                      py: 1.5,
-                      borderRadius: "8px",
-                      border: "1px solid",
-                      borderColor: memberSelectionType === "all" ? "primary.main" : "divider",
-                      bgcolor: memberSelectionType === "all" ? "action.selected" : "transparent",
-                      cursor: "pointer",
-                    }}
-                    onClick={() => setMemberSelectionType("all")}
-                  >
-                    <FormControlLabel
-                      value="all"
-                      control={<Radio size="small" />}
-                      label={
-                        <Box sx={{ py: 0.25 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 700, fontSize: "13.5px" }}>
-                            All members ({eligibleMembers.length})
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" sx={{ fontSize: "12px", display: "block", mt: 0.25 }}>
-                            Every teammate in {org.name} will be added.
-                          </Typography>
-                        </Box>
-                      }
-                      sx={{ width: "100%", m: 0 }}
-                    />
-                  </Box>
-
-                  <Box
-                    sx={{
-                      px: 2,
-                      py: 1.5,
-                      borderRadius: "8px",
-                      border: "1px solid",
-                      borderColor: memberSelectionType === "custom" ? "primary.main" : "divider",
-                      bgcolor: memberSelectionType === "custom" ? "action.selected" : "transparent",
-                      cursor: "pointer",
-                    }}
-                    onClick={() => setMemberSelectionType("custom")}
-                  >
-                    <FormControlLabel
-                      value="custom"
-                      control={<Radio size="small" />}
-                      label={
-                        <Box sx={{ py: 0.25 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 700, fontSize: "13.5px" }}>
-                            Select specific members
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" sx={{ fontSize: "12px", display: "block", mt: 0.25 }}>
-                            Choose teammates to invite upon creation.
-                          </Typography>
-                        </Box>
-                      }
-                      sx={{ width: "100%", m: 0 }}
-                    />
-                  </Box>
-                </RadioGroup>
               </Box>
-
-              {/* Custom Member Autocomplete (If selected) */}
-              {memberSelectionType === "custom" && (
-                <Box>
-                  <AutocompleteAny
-                    multiple
-                    options={eligibleMembers}
-                    getOptionLabel={(option: OrgMember) => option.username}
-                    value={selectedMembers}
-                    onChange={(_: any, newValue: OrgMember[]) => {
-                      const hasCreator = newValue.some((m) => m.userId === myUserId);
-                      if (!hasCreator && creatorMember) {
-                        setSelectedMembers([creatorMember, ...newValue]);
-                      } else {
-                        setSelectedMembers(newValue);
-                      }
-                    }}
-                    isOptionEqualToValue={(option: OrgMember, val: OrgMember) => option.userId === val.userId}
-                    renderTags={(value: OrgMember[], getTagProps: any) =>
-                      value.map((option: OrgMember, index: number) => {
-                        const isSelf = option.userId === myUserId;
-                        return (
-                          <Chip
-                            {...getTagProps({ index })}
-                            key={option.userId}
-                            avatar={<CustomAvatar name={option.username} src={option.avatarUrl} size={18} />}
-                            label={`${option.username}${isSelf ? " (You)" : ""}`}
-                            size="small"
-                            onDelete={isSelf ? undefined : getTagProps({ index }).onDelete}
-                            sx={{ borderRadius: "6px", height: 26, fontSize: "12.5px" }}
-                          />
-                        );
-                      })
-                    }
-                    renderOption={(props: any, option: OrgMember) => (
-                      <li {...props} key={option.userId}>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, width: "100%" }}>
-                          <CustomAvatar name={option.username} src={option.avatarUrl} size={22} />
-                          <Typography variant="body2" sx={{ fontWeight: 600, flexGrow: 1, fontSize: "13.5px" }}>
-                            {option.username} {option.userId === myUserId && "(You)"}
-                          </Typography>
-                          <RoleBadge role={option.role} />
-                        </Box>
-                      </li>
-                    )}
-                    renderInput={(params: any) => (
-                      <TextFieldAny
-                        {...params}
-                        placeholder="Search & add teammates..."
-                        InputProps={{
-                          ...params.InputProps,
-                          sx: { borderRadius: "8px" },
-                        }}
-                      />
-                    )}
-                  />
-                </Box>
-              )}
-
-              <Divider sx={{ my: 0.5 }} />
-
-              {/* Action Buttons */}
-              <Box sx={{ display: "flex", justifyContent: "flex-start", alignItems: "center", gap: 2 }}>
-                <Button
-                  type="submit"
-                  variant="contained"
-                  color="primary"
-                  disabled={loading || !formattedName}
-                  startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <CheckCircleOutlineOutlinedIcon sx={{ fontSize: 18 }} />}
-                  sx={{
-                    fontWeight: 700,
-                    textTransform: "none",
-                    borderRadius: "8px",
-                    px: 3.5,
-                    py: 1,
-                    fontSize: "14px",
-                    boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
-                  }}
-                >
-                  {loading ? "Creating..." : "Create Channel"}
-                </Button>
-
-                <Button
-                  variant="outlined"
-                  onClick={onBack}
-                  disabled={loading}
-                  sx={{
-                    fontWeight: 700,
-                    textTransform: "none",
-                    borderRadius: "8px",
-                    px: 3,
-                    py: 1,
-                    fontSize: "14px",
-                  }}
-                >
-                  Cancel
-                </Button>
-              </Box>
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block", lineHeight: 1.4 }}>
+                {isPrivate
+                  ? "Only invited teammates can access or view this channel."
+                  : "Any member of your workspace can view and join."}
+              </Typography>
             </Box>
-          </form>
+
+            <Switch
+              checked={isPrivate}
+              onChange={(e) => setIsPrivate(e.target.checked)}
+              color="warning"
+              disabled={loading}
+            />
+          </Box>
+        </Box>
+
+        {/* Channel Access & Membership */}
+        <Box sx={{ pt: 1, borderTop: "1px solid", borderColor: "divider" }}>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 1 }}>
+            Channel Access & Membership
+          </Typography>
+          <RadioGroup
+            value={memberSelectionType}
+            onChange={(e) => setMemberSelectionType(e.target.value as "all" | "custom")}
+            sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}
+          >
+            <Box
+              sx={{
+                px: 1.75,
+                py: 1.25,
+                borderRadius: "9px",
+                border: "1px solid",
+                borderColor: memberSelectionType === "all" ? "primary.main" : "divider",
+                bgcolor: memberSelectionType === "all" ? "action.selected" : "background.default",
+                cursor: "pointer",
+              }}
+              onClick={() => setMemberSelectionType("all")}
+            >
+              <FormControlLabel
+                value="all"
+                control={<Radio size="small" />}
+                label={
+                  <Box>
+                    <Typography variant="body2" sx={{ fontWeight: 700, fontSize: "13px" }}>
+                      All members ({eligibleMembers.length})
+                    </Typography>
+                  </Box>
+                }
+                sx={{ width: "100%", m: 0 }}
+              />
+            </Box>
+
+            <Box
+              sx={{
+                px: 1.75,
+                py: 1.25,
+                borderRadius: "9px",
+                border: "1px solid",
+                borderColor: memberSelectionType === "custom" ? "primary.main" : "divider",
+                bgcolor: memberSelectionType === "custom" ? "action.selected" : "background.default",
+                cursor: "pointer",
+              }}
+              onClick={() => setMemberSelectionType("custom")}
+            >
+              <FormControlLabel
+                value="custom"
+                control={<Radio size="small" />}
+                label={
+                  <Box>
+                    <Typography variant="body2" sx={{ fontWeight: 700, fontSize: "13px" }}>
+                      Specific members
+                    </Typography>
+                  </Box>
+                }
+                sx={{ width: "100%", m: 0 }}
+              />
+            </Box>
+          </RadioGroup>
+
+          {memberSelectionType === "custom" && (
+            <Box sx={{ mt: 2 }}>
+              <AutocompleteAny
+                multiple
+                size="small"
+                options={eligibleMembers}
+                getOptionLabel={(option: OrgMember) => option.username}
+                value={selectedMembers}
+                onChange={(_: any, newValue: OrgMember[]) => {
+                  const hasCreator = newValue.some((m) => m.userId === myUserId);
+                  if (!hasCreator && creatorMember) {
+                    setSelectedMembers([creatorMember, ...newValue]);
+                  } else {
+                    setSelectedMembers(newValue);
+                  }
+                }}
+                isOptionEqualToValue={(option: OrgMember, val: OrgMember) => option.userId === val.userId}
+                renderTags={(value: OrgMember[], getTagProps: any) =>
+                  value.map((option: OrgMember, index: number) => {
+                    const isSelf = option.userId === myUserId;
+                    return (
+                      <Chip
+                        {...getTagProps({ index })}
+                        key={option.userId}
+                        avatar={<CustomAvatar name={option.username} src={option.avatarUrl} size={18} />}
+                        label={`${option.username}${isSelf ? " (You)" : ""}`}
+                        size="small"
+                        onDelete={isSelf ? undefined : getTagProps({ index }).onDelete}
+                        sx={{ borderRadius: "6px", height: 26, fontSize: "12px" }}
+                      />
+                    );
+                  })
+                }
+                renderOption={(props: any, option: OrgMember) => (
+                  <li {...props} key={option.userId}>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, width: "100%" }}>
+                      <CustomAvatar name={option.username} src={option.avatarUrl} size={22} />
+                      <Typography variant="body2" sx={{ fontWeight: 600, flexGrow: 1, fontSize: "13px" }}>
+                        {option.username} {option.userId === myUserId && "(You)"}
+                      </Typography>
+                      <RoleBadge role={option.role} />
+                    </Box>
+                  </li>
+                )}
+                renderInput={(params: any) => (
+                  <TextFieldAny
+                    {...params}
+                    placeholder="Search & add teammates..."
+                    InputProps={{
+                      ...params.InputProps,
+                      sx: { borderRadius: "9px", fontSize: "13px" },
+                    }}
+                  />
+                )}
+              />
+            </Box>
+          )}
         </Box>
       </Box>
-    </Box>
+
+      {/* Sticky Panel Footer */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          gap: 1.5,
+          px: 3,
+          py: 2,
+          borderTop: "1px solid",
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          flexShrink: 0,
+        }}
+      >
+        <Button
+          variant="outlined"
+          size="small"
+          onClick={onClose}
+          disabled={loading}
+          sx={{
+            textTransform: "none",
+            color: "text.secondary",
+            borderColor: "divider",
+            fontWeight: 600,
+            borderRadius: "8px",
+            px: 2,
+            py: 0.75,
+          }}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          form="create-channel-panel-form"
+          variant="contained"
+          color="primary"
+          size="small"
+          disabled={loading || !formattedName}
+          endIcon={loading ? <CircularProgress size={14} color="inherit" /> : null}
+          sx={{
+            textTransform: "none",
+            fontWeight: 700,
+            fontSize: "13px",
+            px: 2.75,
+            py: 0.8,
+            borderRadius: "8px",
+            boxShadow: "none",
+          }}
+        >
+          {loading ? "Creating..." : "Create Channel"}
+        </Button>
+      </Box>
+    </Drawer>
   );
 }

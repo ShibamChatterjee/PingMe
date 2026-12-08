@@ -244,9 +244,16 @@ export function useCall(
   }, []);
 
   const cleanupCall = useCallback((notifyRemote: boolean = true) => {
+    const wasRemote = callStateRef.current.isRemoteSession;
+    const activeChatId = chatIdRef.current;
     finalizeCall();
-    if (notifyRemote && hubRef.current && remoteUserIdRef.current && chatIdRef.current) {
-      hubRef.current.invokeCall("EndCall", remoteUserIdRef.current, chatIdRef.current);
+    if (notifyRemote && hubRef.current && remoteUserIdRef.current && activeChatId) {
+      hubRef.current.invokeCall("EndCall", remoteUserIdRef.current, activeChatId);
+      if (wasRemote) {
+        hubRef.current.emitPeerEvent("CallEnded", { chatId: activeChatId });
+      } else {
+        hubRef.current.emitPeerEvent("CallSyncState", { status: "idle", chatId: activeChatId });
+      }
     }
     localStreamRef.current?.getTracks().forEach(t => t.stop());
     screenStreamRef.current?.getTracks().forEach(t => t.stop());
@@ -299,6 +306,13 @@ export function useCall(
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       await hubRef.current.invokeCall("InitiateCall", calleeUserId, chatId, type, JSON.stringify(offer));
+      hubRef.current.emitPeerEvent("CallSyncState", {
+        status: "calling",
+        remoteUserId: calleeUserId,
+        chatId,
+        callType: type,
+        startedAtMs: null,
+      });
     } catch (err) {
       notifyError(err, "Unable to start call. Please check your microphone and camera permissions.");
       cleanupCall(false);
@@ -326,6 +340,13 @@ export function useCall(
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       await hubRef.current.invokeCall("AnswerCall", callerId, chatId, JSON.stringify(answer));
+      hubRef.current.emitPeerEvent("CallSyncState", {
+        status: "in-call",
+        remoteUserId: callerId,
+        chatId,
+        callType,
+        startedAtMs: callStartTimeRef.current,
+      });
       const member = getMember(callerId);
       updateState({
         status: "in-call", incomingCall: null,
@@ -343,6 +364,7 @@ export function useCall(
     if (!hubRef.current || !callState.incomingCall) return;
     const { callerId, chatId } = callState.incomingCall;
     await hubRef.current.invokeCall("DeclineCall", callerId, chatId);
+    hubRef.current.emitPeerEvent("CallSyncState", { status: "idle", chatId });
     cleanupCall(false);
   }, [callState.incomingCall, cleanupCall]);
 
@@ -543,7 +565,48 @@ export function useCall(
       cleanupCall(false);
     });
 
-    return () => { offIncoming(); offAnswered(); offIce(); offSyncState(); offDeclined(); offEnded(); offBusy(); };
+    const syncActiveCall = () => {
+      if (pcRef.current || !hub.isConnected) return;
+      hub
+        .invoke<{
+          status: "calling" | "in-call";
+          remoteUserId?: string;
+          chatId?: string;
+          callType?: CallType;
+          startedAtMs?: number | null;
+        } | null>("GetActiveCallState")
+        .then((active) => {
+          if (!active || pcRef.current) return;
+          const remoteId = active.remoteUserId ?? "";
+          const member = remoteId ? getMemberRef.current(remoteId) : undefined;
+          remoteUserIdRef.current = remoteId || null;
+          chatIdRef.current = active.chatId ?? null;
+          currentChatIdRef.current = active.chatId ?? null;
+          isCallerRef.current = false;
+          pendingCandidatesRef.current = [];
+          setCallState({
+            status: active.status,
+            callType: active.callType ?? "audio",
+            chatId: active.chatId ?? null,
+            remote: remoteId
+              ? { userId: remoteId, username: member?.username ?? "User", avatarUrl: member?.avatarUrl }
+              : null,
+            incomingCall: null,
+            isMicOn: true,
+            isCameraOn: true,
+            isScreenSharing: false,
+            isRemoteSession: true,
+            startedAtMs: active.startedAtMs ?? null,
+          });
+        })
+        .catch(() => {});
+    };
+
+    const offStatus = hub.onStatusChange((status) => {
+      if (status === "connected") syncActiveCall();
+    });
+
+    return () => { offIncoming(); offAnswered(); offIce(); offSyncState(); offDeclined(); offEnded(); offBusy(); offStatus(); };
   }, [hub, updateState, cleanupCall, drainPendingCandidates, finalizeCall]);
 
   useEffect(() => {

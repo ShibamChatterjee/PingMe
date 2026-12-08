@@ -8,6 +8,7 @@ import type {
 } from "./api";
 import { ChatHub } from "./hub";
 import type { ConnStatus } from "./hub";
+import { useHubGroup, useHubStatus, useSharedHub } from "./sharedHub/SharedHubProvider";
 import {
   decryptMessage,
   encryptMessage,
@@ -106,19 +107,35 @@ export function useChat(
   const loadingOlderRef = useRef(false);
   const messagesRef = useRef<Record<string, ChatMessage[]>>({});
   messagesRef.current = messages;
-  const [connStatus, setConnStatus] = useState<ConnStatus>("disconnected");
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
   const [typingUsers, setTypingUsers] = useState<Record<string, Set<string>>>({});
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
 
+  const { hub } = useSharedHub();
+  const hubStatus = useHubStatus();
+  const connStatus: ConnStatus = hubStatus === "reconnecting" ? "connecting" : hubStatus;
+
   const hubRef = useRef<ChatHub | null>(null);
-  const [hubInstance, setHubInstance] = useState<ChatHub | null>(null);
+  hubRef.current = hub;
   const activeChatRef = useRef<string | null>(null);
+  const directChatsRef = useRef<DirectChat[]>(directChats);
+  directChatsRef.current = directChats;
+  const groupsRef = useRef<Group[]>(groups);
+  groupsRef.current = groups;
+  const activeOrgIdRef = useRef<string | null>(activeOrgId);
+  activeOrgIdRef.current = activeOrgId;
   const onNotificationToastRef = useRef(onNotificationToast);
   onNotificationToastRef.current = onNotificationToast;
 
   const token = auth?.accessToken ?? null;
   const userId = auth?.userId ?? null;
+
+  // Ref-counted SignalR chat group subscription shared across browser tabs
+  const activeGroupKey =
+    activeChat && activeOrgId
+      ? `${activeOrgId}:${activeChat.chat.id}:${activeChat.kind === "dm" ? "dm" : "group"}`
+      : null;
+  useHubGroup(activeGroupKey);
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -314,14 +331,13 @@ export function useChat(
     [token, myPrivateKey, userId, activeOrgId, activeChat, decryptAnyMessage, getParticipantIds],
   );
 
-  // ── SignalR setup ─────────────────────────────────────────────────────────────
+  // ── Initial org chats & unread counts ─────────────────────────────────────────
 
   useEffect(() => {
     if (!auth || !myPrivateKey || !userId) return;
 
     loadOrgChats();
 
-    // Load unread counts
     api.getUnreadCounts(auth.accessToken)
       .then((counts) => {
         if (Array.isArray(counts)) {
@@ -329,263 +345,293 @@ export function useChat(
         }
       })
       .catch((err) => console.warn("getUnreadCounts failed:", err));
+  }, [auth, myPrivateKey, userId, loadOrgChats]);
 
-    const hub = new ChatHub(auth.accessToken);
-    hubRef.current = hub;
-    setHubInstance(hub);  // triggers re-render so useCall sees the hub
+  // Populate live online users whenever the shared connection becomes connected (including follower tabs)
+  useEffect(() => {
+    if (!hub || hubStatus !== "connected" || !auth || !userId) return;
+    hub
+      .invoke<string[]>("GetOnlineUsers")
+      .then((users) => {
+        if (Array.isArray(users)) {
+          setOnlineUsers(new Set(users));
+        }
+      })
+      .catch(() => {});
+  }, [hub, hubStatus, auth, userId]);
 
-    const unsub = hub.onStatusChange(setConnStatus);
+  // ── SignalR event subscriptions (shared connection across tabs) ───────────────
+
+  useEffect(() => {
+    if (!hub || !auth || !myPrivateKey || !userId) return;
+
+    const offs: Array<() => void> = [];
 
     // ReceiveNotification
-    hub.on("ReceiveNotification", (raw: unknown) => {
-      const notif = raw as { conversationId: string; senderId: string };
-      if (!notif?.conversationId) return;
-      if (notif.conversationId === activeChatRef.current) return;
-      setUnreadCounts((prev) => ({
-        ...prev,
-        [notif.conversationId]: (prev[notif.conversationId] ?? 0) + 1,
-      }));
-    });
+    offs.push(
+      hub.on("ReceiveNotification", (raw: unknown) => {
+        const notif = raw as { conversationId: string; senderId: string };
+        if (!notif?.conversationId) return;
+        if (notif.conversationId === activeChatRef.current) return;
+        setUnreadCounts((prev) => ({
+          ...prev,
+          [notif.conversationId]: (prev[notif.conversationId] ?? 0) + 1,
+        }));
+      }),
+    );
 
     // ReceiveMessage
-    hub.on("ReceiveMessage", async (raw: unknown) => {
-      const msg = raw as ChatMessage;
+    offs.push(
+      hub.on("ReceiveMessage", async (raw: unknown) => {
+        const msg = raw as ChatMessage;
 
-      // Get participant IDs from known state
-      const knownDm = directChats.find((d) => d.id === msg.chatId);
-      const knownGroup = groups.find((g) => g.id === msg.chatId);
-      const participantIds = knownDm
-        ? [knownDm.otherUserId, userId]
-        : knownGroup?.members.map((m) => m.userId);
+        const knownDm = directChatsRef.current.find((d) => d.id === msg.chatId);
+        const knownGroup = groupsRef.current.find((g) => g.id === msg.chatId);
+        const participantIds = knownDm
+          ? [knownDm.otherUserId, userId]
+          : knownGroup?.members.map((m) => m.userId);
 
-      const content = await decryptAnyMessage(msg, participantIds);
-      const decrypted: ChatMessage = { ...msg, content, _temp: false };
+        const content = await decryptAnyMessage(msg, participantIds);
+        const decrypted: ChatMessage = { ...msg, content, _temp: false };
 
-      const isFromPeer = decrypted.senderId?.toLowerCase() !== userId?.toLowerCase();
-      if (isFromPeer && decrypted.chatId !== activeChatRef.current) {
-        let preview = "New message received";
-        if (decrypted.type === "call") {
-          try {
-            const data = JSON.parse(decrypted.content || "{}");
-            preview = data.status === "missed" ? `Missed ${data.callType || "voice"} call` : `${data.callType || "Voice"} call ended`;
-          } catch {
-            preview = "Call";
-          }
-        } else if (decrypted.content && decrypted.content !== "[Unable to decrypt]") {
-          preview = decrypted.content;
-        }
-        const sender = decrypted.senderName || "Someone";
-        onNotificationToastRef.current?.(`${sender}: ${preview}`);
-      }
-
-      setMessages((prev) => {
-        const list = prev[decrypted.chatId] ?? [];
-
-        if (list.some((m) => m.id === decrypted.id)) return prev;
-
-        // Replace optimistic temp message
-        if (decrypted.senderId?.toLowerCase() === userId?.toLowerCase()) {
-          const tempIndex = list.findIndex(
-            (m) =>
-              m._temp &&
-              ((m.ciphertext === decrypted.ciphertext && m.nonce === decrypted.nonce) ||
-                (m.selfCiphertext && m.selfCiphertext === decrypted.selfCiphertext)),
-          );
-          if (tempIndex >= 0) {
-            const existingTemp = list[tempIndex];
-            if (decrypted.content === "[Unable to decrypt]" && existingTemp.content) {
-              decrypted.content = existingTemp.content;
+        const isFromPeer = decrypted.senderId?.toLowerCase() !== userId?.toLowerCase();
+        if (isFromPeer && decrypted.chatId !== activeChatRef.current) {
+          let preview = "New message received";
+          if (decrypted.type === "call") {
+            try {
+              const data = JSON.parse(decrypted.content || "{}");
+              preview = data.status === "missed" ? `Missed ${data.callType || "voice"} call` : `${data.callType || "Voice"} call ended`;
+            } catch {
+              preview = "Call";
             }
-            const updated = [...list];
-            updated[tempIndex] = decrypted;
-            return { ...prev, [decrypted.chatId]: updated };
+          } else if (decrypted.content && decrypted.content !== "[Unable to decrypt]") {
+            preview = decrypted.content;
           }
+          const sender = decrypted.senderName || "Someone";
+          onNotificationToastRef.current?.(`${sender}: ${preview}`);
         }
 
-        return { ...prev, [decrypted.chatId]: [...list, decrypted] };
-      });
+        setMessages((prev) => {
+          const list = prev[decrypted.chatId] ?? [];
 
-      // Update DM preview
-      setDirectChats((prev) =>
-        prev
-          .map((d) =>
-            d.id === decrypted.chatId
-              ? { ...d, updatedAt: decrypted.sentAt, lastPreview: decrypted.content }
-              : d,
-          )
-          .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
-      );
+          if (list.some((m) => m.id === decrypted.id)) return prev;
 
-      // Update Group preview
-      setGroups((prev) =>
-        prev
-          .map((g) =>
-            g.id === decrypted.chatId
-              ? { ...g, updatedAt: decrypted.sentAt, lastPreview: decrypted.content }
-              : g,
-          )
-          .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
-      );
-    });
+          // Replace optimistic temp message
+          if (decrypted.senderId?.toLowerCase() === userId?.toLowerCase()) {
+            const tempIndex = list.findIndex(
+              (m) =>
+                m._temp &&
+                ((m.ciphertext === decrypted.ciphertext && m.nonce === decrypted.nonce) ||
+                  (m.selfCiphertext && m.selfCiphertext === decrypted.selfCiphertext)),
+            );
+            if (tempIndex >= 0) {
+              const existingTemp = list[tempIndex];
+              if (decrypted.content === "[Unable to decrypt]" && existingTemp.content) {
+                decrypted.content = existingTemp.content;
+              }
+              const updated = [...list];
+              updated[tempIndex] = decrypted;
+              return { ...prev, [decrypted.chatId]: updated };
+            }
+          }
+
+          return { ...prev, [decrypted.chatId]: [...list, decrypted] };
+        });
+
+        // Update DM preview
+        setDirectChats((prev) =>
+          prev
+            .map((d) =>
+              d.id === decrypted.chatId
+                ? { ...d, updatedAt: decrypted.sentAt, lastPreview: decrypted.content }
+                : d,
+            )
+            .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
+        );
+
+        // Update Group preview
+        setGroups((prev) =>
+          prev
+            .map((g) =>
+              g.id === decrypted.chatId
+                ? { ...g, updatedAt: decrypted.sentAt, lastPreview: decrypted.content }
+                : g,
+            )
+            .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
+        );
+      }),
+    );
 
     // MessageEdited
-    hub.on("MessageEdited", async (raw: unknown) => {
-      const payload = raw as {
-        messageId: string;
-        chatId: string;
-        ciphertext: string;
-        nonce: string;
-        selfCiphertext?: string;
-        selfNonce?: string;
-        isEdited: boolean;
-        editedAt: string;
-      };
-
-      const knownDm = directChats.find((d) => d.id === payload.chatId);
-      const knownGroup = groups.find((g) => g.id === payload.chatId);
-      const participantIds = knownDm
-        ? [knownDm.otherUserId, userId]
-        : knownGroup?.members.map((m) => m.userId);
-
-      const fakeMsg: ChatMessage = {
-        id: payload.messageId,
-        organizationId: activeOrgId || "",
-        chatId: payload.chatId,
-        chatType: knownDm ? "dm" : "group",
-        senderId: "",
-        ciphertext: payload.ciphertext,
-        nonce: payload.nonce,
-        selfCiphertext: payload.selfCiphertext,
-        selfNonce: payload.selfNonce,
-        status: "sent",
-        sentAt: "",
-        type: "text",
-      };
-
-      const newContent = await decryptAnyMessage(fakeMsg, participantIds);
-
-      setMessages((prev) => {
-        const list = prev[payload.chatId];
-        if (!list) return prev;
-        return {
-          ...prev,
-          [payload.chatId]: list.map((m) =>
-            m.id === payload.messageId
-              ? {
-                  ...m,
-                  ciphertext: payload.ciphertext,
-                  nonce: payload.nonce,
-                  selfCiphertext: payload.selfCiphertext,
-                  selfNonce: payload.selfNonce,
-                  content: newContent,
-                  isEdited: true,
-                  editedAt: payload.editedAt,
-                }
-              : m,
-          ),
+    offs.push(
+      hub.on("MessageEdited", async (raw: unknown) => {
+        const payload = raw as {
+          messageId: string;
+          chatId: string;
+          ciphertext: string;
+          nonce: string;
+          selfCiphertext?: string;
+          selfNonce?: string;
+          isEdited: boolean;
+          editedAt: string;
         };
-      });
-    });
 
-    // MessageDeleted
-    hub.on("MessageDeleted", (raw: unknown) => {
-      const payload = raw as {
-        messageId: string;
-        chatId: string;
-        deleteForEveryone: boolean;
-        userId?: string;
-      };
+        const knownDm = directChatsRef.current.find((d) => d.id === payload.chatId);
+        const knownGroup = groupsRef.current.find((g) => g.id === payload.chatId);
+        const participantIds = knownDm
+          ? [knownDm.otherUserId, userId]
+          : knownGroup?.members.map((m) => m.userId);
 
-      setMessages((prev) => {
-        const list = prev[payload.chatId];
-        if (!list) return prev;
+        const fakeMsg: ChatMessage = {
+          id: payload.messageId,
+          organizationId: activeOrgIdRef.current || "",
+          chatId: payload.chatId,
+          chatType: knownDm ? "dm" : "group",
+          senderId: "",
+          ciphertext: payload.ciphertext,
+          nonce: payload.nonce,
+          selfCiphertext: payload.selfCiphertext,
+          selfNonce: payload.selfNonce,
+          status: "sent",
+          sentAt: "",
+          type: "text",
+        };
 
-        if (payload.deleteForEveryone) {
+        const newContent = await decryptAnyMessage(fakeMsg, participantIds);
+
+        setMessages((prev) => {
+          const list = prev[payload.chatId];
+          if (!list) return prev;
           return {
             ...prev,
             [payload.chatId]: list.map((m) =>
               m.id === payload.messageId
                 ? {
                     ...m,
-                    isDeleted: true,
-                    content: "This message was deleted",
-                    fileUrl: undefined,
-                    fileName: undefined,
+                    ciphertext: payload.ciphertext,
+                    nonce: payload.nonce,
+                    selfCiphertext: payload.selfCiphertext,
+                    selfNonce: payload.selfNonce,
+                    content: newContent,
+                    isEdited: true,
+                    editedAt: payload.editedAt,
                   }
                 : m,
             ),
           };
-        } else {
-          return {
-            ...prev,
-            [payload.chatId]: list.filter((m) => m.id !== payload.messageId),
-          };
-        }
-      });
-    });
+        });
+      }),
+    );
+
+    // MessageDeleted
+    offs.push(
+      hub.on("MessageDeleted", (raw: unknown) => {
+        const payload = raw as {
+          messageId: string;
+          chatId: string;
+          deleteForEveryone: boolean;
+          userId?: string;
+        };
+
+        setMessages((prev) => {
+          const list = prev[payload.chatId];
+          if (!list) return prev;
+
+          if (payload.deleteForEveryone) {
+            return {
+              ...prev,
+              [payload.chatId]: list.map((m) =>
+                m.id === payload.messageId
+                  ? {
+                      ...m,
+                      isDeleted: true,
+                      content: "This message was deleted",
+                      fileUrl: undefined,
+                      fileName: undefined,
+                    }
+                  : m,
+              ),
+            };
+          } else {
+            return {
+              ...prev,
+              [payload.chatId]: list.filter((m) => m.id !== payload.messageId),
+            };
+          }
+        });
+      }),
+    );
 
     // MessageReactionUpdated
-    hub.on("MessageReactionUpdated", (raw: unknown) => {
-      const payload = raw as {
-        messageId: string;
-        chatId: string;
-        reactions: Record<string, string[]>;
-      };
-
-      setMessages((prev) => {
-        const list = prev[payload.chatId];
-        if (!list) return prev;
-        return {
-          ...prev,
-          [payload.chatId]: list.map((m) =>
-            m.id === payload.messageId
-              ? { ...m, reactions: payload.reactions }
-              : m,
-          ),
+    offs.push(
+      hub.on("MessageReactionUpdated", (raw: unknown) => {
+        const payload = raw as {
+          messageId: string;
+          chatId: string;
+          reactions: Record<string, string[]>;
         };
-      });
-    });
+
+        setMessages((prev) => {
+          const list = prev[payload.chatId];
+          if (!list) return prev;
+          return {
+            ...prev,
+            [payload.chatId]: list.map((m) =>
+              m.id === payload.messageId
+                ? { ...m, reactions: payload.reactions }
+                : m,
+            ),
+          };
+        });
+      }),
+    );
 
     // Presence
-    hub.on("UserOnline", (raw: unknown) => {
-      setOnlineUsers((prev) => new Set([...prev, raw as string]));
-    });
-    hub.on("UserOffline", (raw: unknown) => {
-      setOnlineUsers((prev) => {
-        const next = new Set(prev);
-        next.delete(raw as string);
-        return next;
-      });
-    });
-    hub.on("OnlineUsers", (users: unknown) => {
-      setOnlineUsers(new Set(users as string[]));
-    });
+    offs.push(
+      hub.on("UserOnline", (raw: unknown) => {
+        setOnlineUsers((prev) => new Set([...prev, raw as string]));
+      }),
+    );
+    offs.push(
+      hub.on("UserOffline", (raw: unknown) => {
+        setOnlineUsers((prev) => {
+          const next = new Set(prev);
+          next.delete(raw as string);
+          return next;
+        });
+      }),
+    );
+    offs.push(
+      hub.on("OnlineUsers", (users: unknown) => {
+        setOnlineUsers(new Set(users as string[]));
+      }),
+    );
 
     // Typing
-    hub.on("UserTyping", (userRaw: unknown, convRaw: unknown) => {
-      const uid = userRaw as string;
-      const cid = convRaw as string;
-      if (uid === userId) return;
-      setTypingUsers((prev) => ({ ...prev, [cid]: new Set([...(prev[cid] ?? []), uid]) }));
-    });
-    hub.on("UserStoppedTyping", (userRaw: unknown, convRaw: unknown) => {
-      const uid = userRaw as string;
-      const cid = convRaw as string;
-      setTypingUsers((prev) => {
-        const next = new Set(prev[cid] ?? []);
-        next.delete(uid);
-        return { ...prev, [cid]: next };
-      });
-    });
-
-    hub.start().catch((err) => console.warn("Hub start failed:", err));
+    offs.push(
+      hub.on("UserTyping", (userRaw: unknown, convRaw: unknown) => {
+        const uid = userRaw as string;
+        const cid = convRaw as string;
+        if (uid === userId) return;
+        setTypingUsers((prev) => ({ ...prev, [cid]: new Set([...(prev[cid] ?? []), uid]) }));
+      }),
+    );
+    offs.push(
+      hub.on("UserStoppedTyping", (userRaw: unknown, convRaw: unknown) => {
+        const uid = userRaw as string;
+        const cid = convRaw as string;
+        setTypingUsers((prev) => {
+          const next = new Set(prev[cid] ?? []);
+          next.delete(uid);
+          return { ...prev, [cid]: next };
+        });
+      }),
+    );
 
     return () => {
-      unsub();
-      void hub.stop();
-      hubRef.current = null;
+      offs.forEach((off) => off());
     };
-  }, [auth, userId, myPrivateKey, loadOrgChats]);
+  }, [hub, auth, userId, myPrivateKey, decryptAnyMessage]);
 
   // When org changes, reset chat state and reload
   useEffect(() => {
@@ -635,14 +681,9 @@ export function useChat(
         }
       }
 
-      // Join SignalR group
-      if (activeOrgId) {
-        hubRef.current?.invoke("JoinChat", activeOrgId, chatId, chat.kind === "dm" ? "dm" : "group");
-      }
-
       await loadHistory(chat);
     },
-    [token, userId, activeOrgId, unreadCounts, loadHistory],
+    [token, userId, unreadCounts, loadHistory],
   );
 
   // ── Start DM ──────────────────────────────────────────────────────────────────
@@ -1031,15 +1072,20 @@ export function useChat(
 
   const sendTyping = useCallback(
     (typing: boolean) => {
-      if (!activeChat || !activeOrgId) return;
-      hubRef.current?.invoke(
-        typing ? "StartTyping" : "StopTyping",
-        activeOrgId,
-        activeChat.chat.id,
-      );
+      if (!activeChat || !activeOrgId || connStatus !== "connected") return;
+      hubRef.current
+        ?.send(typing ? "StartTyping" : "StopTyping", activeOrgId, activeChat.chat.id)
+        .catch(() => {});
     },
-    [activeChat, activeOrgId],
+    [activeChat, activeOrgId, connStatus],
   );
+
+  const markAllRead = useCallback(async () => {
+    const chatIds = Object.keys(unreadCounts).filter((k) => unreadCounts[k] > 0);
+    setUnreadCounts({});
+    if (!token || chatIds.length === 0) return;
+    await Promise.all(chatIds.map((cid) => api.markChatRead(token, cid).catch(() => {})));
+  }, [token, unreadCounts]);
 
   // ── Reset ─────────────────────────────────────────────────────────────────────
 
@@ -1051,13 +1097,12 @@ export function useChat(
     setOnlineUsers(new Set());
     setTypingUsers({});
     setUnreadCounts({});
-    setConnStatus("disconnected");
   }, []);
 
   // ── Return ────────────────────────────────────────────────────────────────────
 
   return {
-    hub: hubInstance,
+    hub,
     directChats,
     groups,
     activeChat,
@@ -1079,6 +1124,7 @@ export function useChat(
     sendCallRecord,
     sendFile,
     sendTyping,
+    markAllRead,
     loadOrgChats,
     reset,
   };

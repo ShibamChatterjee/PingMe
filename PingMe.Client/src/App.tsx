@@ -35,6 +35,7 @@ import { InvitationAcceptModal } from "./components/InvitationAcceptModal";
 import { NotificationCenter } from "./components/Toast";
 import { PdfPreviewHost } from "./components/PdfPreviewModal";
 import { installGlobalErrorHandlers, notifyToast } from "./lib/errorHandler";
+import { ChatHubConnection } from "./lib/sharedHub/ChatHubConnection";
 import { clearKeyCache } from "./lib/keyBundleCache";
 import { useTickets } from "./lib/useTickets";
 import { useCall, type CallEndRecord } from "./lib/useCall";
@@ -46,10 +47,35 @@ type OrgModal = "create" | "join" | "settings" | "invite" | "invite_accept" | nu
 export default function App() {
   const [auth, setAuth] = useState<AuthResult | null>(() => loadStoredAuth());
   const [myPrivateKey, setMyPrivateKey] = useState<string | null>(() => loadStoredPrivateKey());
+
+  return (
+    <ChatHubConnection
+      accessToken={auth?.accessToken ?? null}
+      userKey={auth && myPrivateKey ? auth.userId : null}
+    >
+      <AppContent
+        auth={auth}
+        setAuth={setAuth}
+        myPrivateKey={myPrivateKey}
+        setMyPrivateKey={setMyPrivateKey}
+      />
+    </ChatHubConnection>
+  );
+}
+
+interface AppContentProps {
+  auth: AuthResult | null;
+  setAuth: React.Dispatch<React.SetStateAction<AuthResult | null>>;
+  myPrivateKey: string | null;
+  setMyPrivateKey: React.Dispatch<React.SetStateAction<string | null>>;
+}
+
+function AppContent({ auth, setAuth, myPrivateKey, setMyPrivateKey }: AppContentProps) {
   const setToast = useCallback((msg: string | null) => {
     if (msg) notifyToast(msg, "info");
   }, []);
   const [orgModal, setOrgModal] = useState<OrgModal>(null);
+  const [createChannelOpen, setCreateChannelOpen] = useState(false);
   const [activeView, setActiveView] = useState<NavView>(() => typeof window !== "undefined" && window.innerWidth < 900 ? "channels" : "overview");
   const [globalSearch, setGlobalSearch] = useState("");
   const [previewInviteToken, setPreviewInviteToken] = useState<string | null>(() => {
@@ -385,6 +411,8 @@ export default function App() {
                 connStatus={chat.connStatus}
                 themeKey={themeKey}
                 unreadCounts={chat.unreadCounts}
+                directChats={chat.directChats}
+                onMarkAllRead={chat.markAllRead}
                 onSelectTheme={setThemeKey}
                 onSwitchOrg={(targetOrg: FullOrganization) => {
                   const target = myOrgs.find((o) => o.id === targetOrg.id);
@@ -453,7 +481,7 @@ export default function App() {
                       await chat.openOrCreateDm(targetUserId);
                       setActiveView("chat");
                     }}
-                    onCreateGroup={() => setActiveView("create_channel")}
+                    onCreateGroup={() => setCreateChannelOpen(true)}
                     onOpenSettings={() => setActiveView("settings")}
                   />
                 </Box>
@@ -578,7 +606,7 @@ export default function App() {
                     <Button
                       variant="contained"
                       color="primary"
-                      onClick={() => setActiveView("create_channel")}
+                      onClick={() => setCreateChannelOpen(true)}
                       sx={{ fontWeight: 700, textTransform: "none", borderRadius: "8px", px: 2 }}
                     >
                       + Create Channel
@@ -654,47 +682,6 @@ export default function App() {
                     ))}
                   </Box>
                 </Box>
-              )}
-
-              {activeView === "create_channel" && activeOrg && (
-                <CreateChannelView
-                  org={activeOrg}
-                  myUserId={auth.userId}
-                  onBack={() => setActiveView("overview")}
-                  onCreateGroup={async (groupData: any) => {
-                    const newGrp = await createGroup(groupData);
-                    return newGrp;
-                  }}
-                  onChannelCreated={(newGrp: any) => {
-                    setToast(`Channel #${newGrp?.name || "new-channel"} created!`);
-                    if (newGrp) {
-                      chat.openChat({
-                        kind: "group",
-                        chat: {
-                          id: newGrp.id,
-                          organizationId: newGrp.organizationId,
-                          name: newGrp.name,
-                          description: newGrp.description,
-                          topic: newGrp.topic,
-                          visibility: newGrp.visibility,
-                          createdBy: newGrp.createdBy,
-                          groupManagerId: newGrp.groupManagerId,
-                          groupManagerName: newGrp.groupManagerName,
-                          members: (newGrp.memberUserIds || []).map((uid: string) => ({
-                            userId: uid,
-                            username: activeOrg.members.find((m) => m.userId === uid)?.username || uid,
-                            joinedAt: newGrp.createdAt,
-                          })),
-                          createdAt: newGrp.createdAt,
-                          updatedAt: newGrp.createdAt,
-                        },
-                      });
-                      setActiveView("chat");
-                    } else {
-                      setActiveView("overview");
-                    }
-                  }}
-                />
               )}
 
               {activeView === "files" && activeOrgDto && (
@@ -787,7 +774,7 @@ export default function App() {
                     setToast("Organization permanently deleted.");
                   }}
                   onOpenInviteModal={() => setOrgModal("invite")}
-                  onCreateGroupModal={() => setActiveView("create_channel")}
+                  onCreateGroupModal={() => setCreateChannelOpen(true)}
                   ticketSystemEnabled={activeOrg.ticketSystemEnabled}
                   onToggleTicketSystem={async (enabled) => {
                     await toggleTicketSystem(enabled);
@@ -872,9 +859,10 @@ export default function App() {
       )}
     </Box>
 
-        {/* 1. Workspace Invite Teammates Modal */}
-        {orgModal === "invite" && activeOrg && (
+        {/* 1. Workspace Invite Teammates Panel */}
+        {activeOrg && (
           <InviteModal
+            open={orgModal === "invite"}
             orgId={activeOrg.id}
             orgName={activeOrg.name}
             joinCode={activeOrg.joinCode}
@@ -883,6 +871,48 @@ export default function App() {
             onSendInvites={async (invitations) => {
               await sendInvites(invitations as any);
               setToast("Invitations sent successfully!");
+            }}
+          />
+        )}
+
+        {/* 1b. Create Channel Panel */}
+        {activeOrg && (
+          <CreateChannelView
+            open={createChannelOpen}
+            org={activeOrg}
+            myUserId={auth.userId}
+            onClose={() => setCreateChannelOpen(false)}
+            onCreateGroup={async (groupData: any) => {
+              const newGrp = await createGroup(groupData);
+              return newGrp;
+            }}
+            onChannelCreated={(newGrp: any) => {
+              setCreateChannelOpen(false);
+              setToast(`Channel #${newGrp?.name || "new-channel"} created!`);
+              if (newGrp) {
+                chat.openChat({
+                  kind: "group",
+                  chat: {
+                    id: newGrp.id,
+                    organizationId: newGrp.organizationId,
+                    name: newGrp.name,
+                    description: newGrp.description,
+                    topic: newGrp.topic,
+                    visibility: newGrp.visibility,
+                    createdBy: newGrp.createdBy,
+                    groupManagerId: newGrp.groupManagerId,
+                    groupManagerName: newGrp.groupManagerName,
+                    members: (newGrp.memberUserIds || []).map((uid: string) => ({
+                      userId: uid,
+                      username: activeOrg.members.find((m) => m.userId === uid)?.username || uid,
+                      joinedAt: newGrp.createdAt,
+                    })),
+                    createdAt: newGrp.createdAt,
+                    updatedAt: newGrp.createdAt,
+                  },
+                });
+                setActiveView("chat");
+              }
             }}
           />
         )}

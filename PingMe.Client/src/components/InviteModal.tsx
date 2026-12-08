@@ -1,9 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
+  Drawer,
   Button,
   TextField,
   Typography,
@@ -17,13 +14,6 @@ import {
   Tab,
   Chip,
   IconButton,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
 } from "@mui/material";
 import PersonAddOutlinedIcon from "@mui/icons-material/PersonAddOutlined";
 import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
@@ -31,6 +21,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 import CheckIcon from "@mui/icons-material/Check";
+import CloseIcon from "@mui/icons-material/Close";
 import type { BuiltinOrgRole } from "../lib/permissions";
 import type { WorkspaceGroup } from "../lib/orgStore";
 import { RoleBadge } from "./RoleBadge";
@@ -44,6 +35,7 @@ interface InviteEntry {
 }
 
 interface Props {
+  open: boolean;
   orgId: string;
   orgName: string;
   joinCode: string;
@@ -59,6 +51,7 @@ interface Props {
 }
 
 export function InviteModal({
+  open,
   orgName,
   joinCode,
   groups,
@@ -67,7 +60,6 @@ export function InviteModal({
 }: Props) {
   const [activeTab, setActiveTab] = useState<"bulk" | "link">("bulk");
 
-  // Bulk invite rows
   const [entries, setEntries] = useState<InviteEntry[]>([
     {
       email: "",
@@ -83,9 +75,27 @@ export function InviteModal({
 
   const inviteLink = `https://pingme.io/join/${joinCode}`;
 
+  // Reset form cleanly whenever the panel opens
+  useEffect(() => {
+    if (open) {
+      setActiveTab("bulk");
+      setEntries([
+        {
+          email: "",
+          role: "Member",
+          initialGroupIds: groups.slice(0, 2).map((g) => g.id),
+        },
+      ]);
+      setLoading(false);
+      setError(null);
+      setSuccess(false);
+      setCopiedLink(false);
+    }
+  }, [open, groups]);
+
   const handleAddRow = () => {
-    setEntries([
-      ...entries,
+    setEntries((prev) => [
+      ...prev,
       {
         email: "",
         role: "Member",
@@ -96,14 +106,16 @@ export function InviteModal({
 
   const handleRemoveRow = (index: number) => {
     if (entries.length > 1) {
-      setEntries(entries.filter((_, i) => i !== index));
+      setEntries((prev) => prev.filter((_, i) => i !== index));
     }
   };
 
   const handleUpdateEntry = (index: number, field: keyof InviteEntry, value: any) => {
-    const updated = [...entries];
-    updated[index] = { ...updated[index], [field]: value };
-    setEntries(updated);
+    setEntries((prev) => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
   };
 
   const handleToggleGroup = (entryIndex: number, groupId: string) => {
@@ -114,9 +126,9 @@ export function InviteModal({
     handleUpdateEntry(entryIndex, "initialGroupIds", next);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const valid = entries.filter((e) => e.email.trim() && e.email.includes("@"));
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const valid = entries.filter((entry) => entry.email.trim() && entry.email.includes("@"));
     if (valid.length === 0) {
       setError("Please enter at least one valid email address.");
       return;
@@ -131,7 +143,7 @@ export function InviteModal({
         onClose();
       }, 1500);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send invitations");
+      setError(err instanceof Error ? err.message : "Failed to send invitations.");
     } finally {
       setLoading(false);
     }
@@ -143,25 +155,84 @@ export function InviteModal({
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
+  const validCount = entries.filter((e) => e.email.trim()).length;
+
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle sx={{ pb: 1, pt: 2.5, px: 3 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-          <PersonAddOutlinedIcon sx={{ color: "primary.main", fontSize: 26 }} />
-          <div>
-            <Typography variant="h6" sx={{ fontWeight: 800 }}>
-              Invite People to {orgName}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              Add teammates, group admins, or external guests with custom initial channel access.
-            </Typography>
-          </div>
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={() => {
+        if (!loading) onClose();
+      }}
+      slotProps={{
+        paper: {
+          sx: {
+            width: { xs: "100%", sm: 500, md: 560 },
+            maxWidth: "100vw",
+            display: "flex",
+            flexDirection: "column",
+            bgcolor: "background.paper",
+            borderLeft: "1px solid",
+            borderColor: "divider",
+            boxShadow: "-12px 0 32px rgba(0,0,0,0.08)",
+          },
+        },
+      }}
+    >
+      {/* Panel Header */}
+      <Box
+        sx={{
+          px: 3,
+          pt: 2,
+          borderBottom: "1px solid",
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          flexShrink: 0,
+        }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, minWidth: 0 }}>
+            <Box
+              sx={{
+                width: 34,
+                height: 34,
+                borderRadius: "9px",
+                bgcolor: "action.hover",
+                border: "1px solid",
+                borderColor: "divider",
+                color: "primary.main",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <PersonAddOutlinedIcon sx={{ fontSize: 18 }} />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800, fontSize: "15.5px", lineHeight: 1.2 }} noWrap>
+                Invite People to {orgName}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: "12px", display: "block" }}>
+                Add teammates, group admins, or external guests.
+              </Typography>
+            </Box>
+          </Box>
+
+          <IconButton
+            size="small"
+            onClick={onClose}
+            disabled={loading}
+            sx={{ color: "text.secondary", ml: 1 }}
+          >
+            <CloseIcon sx={{ fontSize: 19 }} />
+          </IconButton>
         </Box>
 
         <Tabs
           value={activeTab}
           onChange={(_, v) => setActiveTab(v)}
-          sx={{ mt: 2, minHeight: 36, borderBottom: "1px solid", borderColor: "divider" }}
+          sx={{ minHeight: 36 }}
         >
           <Tab
             value="bulk"
@@ -178,119 +249,162 @@ export function InviteModal({
             sx={{ minHeight: 36, py: 0.5, fontSize: "12px", textTransform: "none", fontWeight: 700 }}
           />
         </Tabs>
-      </DialogTitle>
+      </Box>
 
-      <DialogContent sx={{ px: 3, py: 2 }}>
-        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-        {success && (
-          <Alert severity="success" sx={{ mb: 2 }}>
-            Invitations sent successfully! Invited users will receive their onboarding link with pre-assigned roles and channels.
-          </Alert>
-        )}
+      {error && (
+        <Alert severity="error" onClose={() => setError(null)} sx={{ borderRadius: 0 }}>
+          {error}
+        </Alert>
+      )}
+      {success && (
+        <Alert severity="success" sx={{ borderRadius: 0 }}>
+          Invitations sent! Invited users will receive their onboarding link with pre-assigned roles and channels.
+        </Alert>
+      )}
 
+      {/* Scrollable Panel Form Body */}
+      <Box
+        component={activeTab === "bulk" ? "form" : "div"}
+        id="invite-people-panel-form"
+        onSubmit={activeTab === "bulk" ? handleSubmit : undefined}
+        sx={{
+          flexGrow: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          p: 3,
+          display: "flex",
+          flexDirection: "column",
+          gap: 2.25,
+        }}
+      >
         {activeTab === "bulk" && (
-          <Box component="form" onSubmit={handleSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
-            <Typography variant="body2" color="text.secondary">
-              Configure each invitee's email, workspace role, and initial channels:
-            </Typography>
+          <>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              {entries.map((entry, idx) => (
+                <Box
+                  key={idx}
+                  sx={{
+                    p: 2,
+                    borderRadius: "10px",
+                    bgcolor: "background.default",
+                    border: "1px solid",
+                    borderColor: "divider",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 1.5,
+                  }}
+                >
+                  <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary" }}>
+                      Invitee #{idx + 1}
+                    </Typography>
+                    {entries.length > 1 && (
+                      <IconButton
+                        size="small"
+                        color="error"
+                        onClick={() => handleRemoveRow(idx)}
+                        disabled={loading || success}
+                        sx={{ p: 0.25 }}
+                      >
+                        <DeleteIcon sx={{ fontSize: 17 }} />
+                      </IconButton>
+                    )}
+                  </Box>
 
-            <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: "8px", overflowX: "auto" }}>
-              <Table size="small">
-                <TableHead sx={{ bgcolor: "action.hover" }}>
-                  <TableRow>
-                    <TableCell sx={{ fontWeight: 700, fontSize: "11.5px", width: "35%" }}>
-                      Email Address
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: 700, fontSize: "11.5px", width: "25%" }}>
-                      Workspace Role
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: 700, fontSize: "11.5px", width: "35%" }}>
-                      Initial Channels / Groups
-                    </TableCell>
-                    <TableCell sx={{ width: "5%" }} />
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {entries.map((entry, idx) => (
-                    <TableRow key={idx} sx={{ "&:hover": { bgcolor: "action.hover" } }}>
-                      {/* Email Cell */}
-                      <TableCell sx={{ py: 1.5, verticalAlign: "top" }}>
-                        <TextFieldAny
-                          placeholder="colleague@company.com"
-                          type="email"
-                          size="small"
-                          fullWidth
-                          value={entry.email}
-                          onChange={(e: any) => handleUpdateEntry(idx, "email", e.target.value)}
-                          required
+                  <Box
+                    sx={{
+                      display: "grid",
+                      gridTemplateColumns: { xs: "1fr", sm: "1fr 150px" },
+                      gap: 1.5,
+                    }}
+                  >
+                    <Box>
+                      <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.5 }}>
+                        Email Address *
+                      </Typography>
+                      <TextFieldAny
+                        placeholder="colleague@company.com"
+                        type="email"
+                        size="small"
+                        fullWidth
+                        autoFocus={idx === 0}
+                        value={entry.email}
+                        onChange={(e: any) => handleUpdateEntry(idx, "email", e.target.value)}
+                        required
+                        disabled={loading || success}
+                        sx={{
+                          "& .MuiOutlinedInput-root": {
+                            borderRadius: "9px",
+                            fontSize: "13.5px",
+                            bgcolor: "background.paper",
+                          },
+                        }}
+                      />
+                    </Box>
+
+                    <Box>
+                      <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.5 }}>
+                        Workspace Role
+                      </Typography>
+                      <FormControl fullWidth size="small">
+                        <Select
+                          value={entry.role}
+                          onChange={(e) =>
+                            handleUpdateEntry(idx, "role", e.target.value as BuiltinOrgRole)
+                          }
                           disabled={loading || success}
-                        />
-                      </TableCell>
-
-                      {/* Role Cell */}
-                      <TableCell sx={{ py: 1.5, verticalAlign: "top" }}>
-                        <FormControl fullWidth size="small">
-                          <Select
-                            value={entry.role}
-                            onChange={(e) =>
-                              handleUpdateEntry(idx, "role", e.target.value as BuiltinOrgRole)
-                            }
-                            disabled={loading || success}
-                          >
-                            <MenuItem value="Member">
-                              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                <RoleBadge role="Member" size="small" />
-                              </Box>
-                            </MenuItem>
-                            <MenuItem value="Manager">
-                              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                <RoleBadge role="Manager" size="small" />
-                              </Box>
-                            </MenuItem>
-                          </Select>
-                        </FormControl>
-                      </TableCell>
-
-                      {/* Channels Multi-selection Cell */}
-                      <TableCell sx={{ py: 1.5, verticalAlign: "top" }}>
-                        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                          {groups.map((grp) => {
-                            const isSelected = entry.initialGroupIds.includes(grp.id);
-                            return (
-                              <Chip
-                                key={grp.id}
-                                label={grp.visibility === "private" ? `🔒 #${grp.name}` : `#${grp.name}`}
-                                size="small"
-                                clickable
-                                color={isSelected ? "primary" : "default"}
-                                variant={isSelected ? "filled" : "outlined"}
-                                onClick={() => handleToggleGroup(idx, grp.id)}
-                                sx={{
-                                  fontSize: "11px",
-                                  fontWeight: 600,
-                                }}
-                              />
-                            );
-                          })}
-                        </Box>
-                      </TableCell>
-
-                      {/* Remove Row Action */}
-                      <TableCell sx={{ py: 1.5, verticalAlign: "top" }}>
-                        <IconButton
-                          size="small"
-                          color="error"
-                          onClick={() => handleRemoveRow(idx)}
-                          disabled={entries.length <= 1 || loading || success}
+                          sx={{
+                            borderRadius: "9px",
+                            bgcolor: "background.paper",
+                            fontSize: "13px",
+                          }}
                         >
-                          <DeleteIcon sx={{ fontSize: 18 }} />
-                        </IconButton>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+                          <MenuItem value="Member">
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                              <RoleBadge role="Member" size="small" />
+                            </Box>
+                          </MenuItem>
+                          <MenuItem value="Manager">
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                              <RoleBadge role="Manager" size="small" />
+                            </Box>
+                          </MenuItem>
+                        </Select>
+                      </FormControl>
+                    </Box>
+                  </Box>
+
+                  {groups.length > 0 && (
+                    <Box>
+                      <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", display: "block", mb: 0.75 }}>
+                        Initial Channels / Groups
+                      </Typography>
+                      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                        {groups.map((grp) => {
+                          const isSelected = entry.initialGroupIds.includes(grp.id);
+                          return (
+                            <Chip
+                              key={grp.id}
+                              label={grp.visibility === "private" ? `🔒 #${grp.name}` : `#${grp.name}`}
+                              size="small"
+                              clickable
+                              color={isSelected ? "primary" : "default"}
+                              variant={isSelected ? "filled" : "outlined"}
+                              onClick={() => handleToggleGroup(idx, grp.id)}
+                              sx={{
+                                fontSize: "11.5px",
+                                fontWeight: 600,
+                                borderRadius: "6px",
+                              }}
+                            />
+                          );
+                        })}
+                      </Box>
+                    </Box>
+                  )}
+                </Box>
+              ))}
+            </Box>
 
             <Box sx={{ display: "flex", justifyContent: "flex-start" }}>
               <Button
@@ -299,34 +413,41 @@ export function InviteModal({
                 startIcon={<AddIcon />}
                 onClick={handleAddRow}
                 disabled={loading || success}
-                sx={{ fontSize: "11.5px", textTransform: "none", fontWeight: 700 }}
+                sx={{
+                  fontSize: "12px",
+                  textTransform: "none",
+                  fontWeight: 700,
+                  borderRadius: "8px",
+                  borderColor: "divider",
+                }}
               >
-                + Add Another Invitee
+                Add Another Invitee
               </Button>
             </Box>
-          </Box>
+          </>
         )}
 
         {activeTab === "link" && (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5, py: 1 }}>
-            <Typography variant="body2" color="text.secondary">
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2.25 }}>
+            <Typography variant="body2" color="text.secondary" sx={{ fontSize: "13px" }}>
               Anyone with this link can join <strong>{orgName}</strong> with default Member access.
             </Typography>
 
-            <Paper
-              variant="outlined"
+            <Box
               sx={{
                 p: 2,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                bgcolor: "action.hover",
-                borderRadius: "8px",
+                bgcolor: "background.default",
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: "9px",
                 gap: 2,
               }}
             >
               <Box sx={{ minWidth: 0, overflow: "hidden" }}>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: "block", mb: 0.25 }}>
                   Active Workspace Invite URL
                 </Typography>
                 <Typography
@@ -338,6 +459,7 @@ export function InviteModal({
                     textOverflow: "ellipsis",
                     overflow: "hidden",
                     whiteSpace: "nowrap",
+                    fontSize: "13px",
                   }}
                 >
                   {inviteLink}
@@ -350,43 +472,80 @@ export function InviteModal({
                 size="small"
                 onClick={handleCopyLink}
                 startIcon={copiedLink ? <CheckIcon /> : <ContentCopyIcon />}
-                sx={{ flexShrink: 0, textTransform: "none", fontWeight: 700 }}
+                sx={{ flexShrink: 0, textTransform: "none", fontWeight: 700, borderRadius: "8px" }}
               >
                 {copiedLink ? "Copied Link!" : "Copy Link"}
               </Button>
-            </Paper>
+            </Box>
 
-            <Box sx={{ p: 2, bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: "8px" }}>
+            <Box sx={{ p: 2, bgcolor: "background.default", border: "1px solid", borderColor: "divider", borderRadius: "9px" }}>
               <Typography variant="caption" sx={{ fontWeight: 700, color: "text.primary", display: "block", mb: 0.5 }}>
                 Security & Expiry
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5, display: "block" }}>
                 Join links expire in 7 days by default. You can revoke or rotate workspace join codes at any time in Workspace Settings &gt; Security.
               </Typography>
             </Box>
           </Box>
         )}
-      </DialogContent>
+      </Box>
 
-      <DialogActions sx={{ px: 3, py: 2, borderTop: "1px solid", borderColor: "divider", justifyContent: "space-between" }}>
-        <Button onClick={onClose} disabled={loading} variant="text" size="small">
-          Close
+      {/* Sticky Panel Footer */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          gap: 1.5,
+          px: 3,
+          py: 2,
+          borderTop: "1px solid",
+          borderColor: "divider",
+          bgcolor: "background.paper",
+          flexShrink: 0,
+        }}
+      >
+        <Button
+          variant="outlined"
+          size="small"
+          onClick={onClose}
+          disabled={loading}
+          sx={{
+            textTransform: "none",
+            color: "text.secondary",
+            borderColor: "divider",
+            fontWeight: 600,
+            borderRadius: "8px",
+            px: 2,
+            py: 0.75,
+          }}
+        >
+          {activeTab === "link" ? "Close" : "Cancel"}
         </Button>
 
         {activeTab === "bulk" && (
           <Button
-            onClick={handleSubmit}
-            disabled={loading || success || !entries.some((e) => e.email.trim())}
+            type="submit"
+            form="invite-people-panel-form"
+            disabled={loading || success || validCount === 0}
             variant="contained"
             color="primary"
             size="small"
-            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
-            sx={{ fontWeight: 700, px: 2.5 }}
+            endIcon={loading ? <CircularProgress size={14} color="inherit" /> : null}
+            sx={{
+              textTransform: "none",
+              fontWeight: 700,
+              fontSize: "13px",
+              px: 2.75,
+              py: 0.8,
+              borderRadius: "8px",
+              boxShadow: "none",
+            }}
           >
-            Send {entries.filter((e) => e.email.trim()).length || 1} Invitation(s)
+            {loading ? "Sending..." : `Send ${validCount || 1} Invitation(s)`}
           </Button>
         )}
-      </DialogActions>
-    </Dialog>
+      </Box>
+    </Drawer>
   );
 }
